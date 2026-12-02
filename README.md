@@ -1,5 +1,7 @@
 # dsh-gloss
 
+English | [中文](README.zh.md)
+
 Select a word or phrase in a DSH chat, get a short gloss in context, hear it,
 and keep a local glossary.
 

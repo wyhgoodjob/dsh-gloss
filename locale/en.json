@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Gloss",
+    "description": "Select text in a chat for a short contextual gloss, hear it, and keep a local glossary.",
+    "detail": "docs/DETAIL.md"
+  }
+}

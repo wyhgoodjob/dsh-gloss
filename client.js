@@ -17,6 +17,8 @@ window.__ModuleLoader__.load({
       'card.save': 'Save',
       'card.saved': 'Saved',
       'card.speak': 'Read aloud',
+      'card.copy': 'Copy gloss',
+      'card.copied': 'Copied',
       'card.stop': 'Stop',
       'card.close': 'Close',
       'card.wordbook': 'Glossary',
@@ -35,6 +37,8 @@ window.__ModuleLoader__.load({
       'card.save': '保存',
       'card.saved': '已保存',
       'card.speak': '朗读',
+      'card.copy': '复制释义',
+      'card.copied': '已复制',
       'card.stop': '停止',
       'card.close': '关闭',
       'card.wordbook': '生词本',
@@ -60,7 +64,7 @@ window.__ModuleLoader__.load({
 .dshv-menu-btn{font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-primary);background:transparent;border:none;border-radius:999px;padding:5px 11px;cursor:pointer;white-space:nowrap}
 .dshv-menu-btn:hover{background:var(--dsw-alias-button-floating-hover)}
 .dshv-menu-btn:focus-visible{background:var(--dsw-alias-button-floating-hover);outline:none}
-.dshv-card{width:min(340px,calc(100vw - 32px));box-sizing:border-box;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-panel);border-radius:12px;padding:12px 14px;color:var(--dsw-alias-label-primary);text-align:left}
+.dshv-card{width:min(340px,calc(100vw - 32px));box-sizing:border-box;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-panel);border-radius:12px;padding:12px 14px;color:var(--dsw-alias-label-primary);text-align:left;user-select:text;-webkit-user-select:text}
 .dshv-head{display:flex;align-items:baseline;gap:8px}
 .dshv-word{font:var(--dsw-font-base-strong-16);overflow-wrap:anywhere}
 .dshv-ipa{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
@@ -83,7 +87,7 @@ window.__ModuleLoader__.load({
 .dshv-wb-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 2px}
 .dshv-wb-title{font:var(--dsw-font-base-strong-16)}
 .dshv-wb-count{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary)}
-.dshv-wcard{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:10px 12px;background:var(--dsw-alias-bg-layer-1);cursor:pointer}
+.dshv-wcard{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:10px 12px;background:var(--dsw-alias-bg-layer-1);cursor:pointer;user-select:text;-webkit-user-select:text}
 .dshv-wcard:hover{border-color:var(--dsw-alias-border-l2)}
 .dshv-wrow{display:flex;align-items:baseline;gap:8px}
 .dshv-wmeaning{font:var(--dsw-font-xs-13);line-height:1.5;margin-top:6px;overflow-wrap:anywhere}
@@ -129,6 +133,30 @@ window.__ModuleLoader__.load({
       return () => { synth.cancel(); finish() }
     }
 
+    /** Copy text to the clipboard, with a fallback for restricted pages. */
+    async function copyText(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text)
+          return true
+        }
+      } catch {}
+      try {
+        const area = document.createElement('textarea')
+        area.value = text
+        area.setAttribute('readonly', '')
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.select()
+        const ok = document.execCommand('copy')
+        document.body.removeChild(area)
+        return ok
+      } catch {
+        return false
+      }
+    }
+
     /** The block of text around the live browser selection. */
     function sentenceAround() {
       try {
@@ -156,6 +184,13 @@ window.__ModuleLoader__.load({
     const IconClose = h('svg', { viewBox: '0 0 16 16', width: 12, height: 12, 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' },
       h('path', { d: 'M4.5 4.5l7 7M11.5 4.5l-7 7' }),
     )
+    const IconCopy = h('svg', { viewBox: '0 0 16 16', width: 13, height: 13, 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
+      h('rect', { x: 5.5, y: 5.5, width: 7, height: 7, rx: 1.5 }),
+      h('path', { d: 'M10.5 5.5V4.5a1.5 1.5 0 0 0-1.5-1.5H4.5A1.5 1.5 0 0 0 3 4.5v4.5A1.5 1.5 0 0 0 4.5 10.5h1' }),
+    )
+    const IconCheck = h('svg', { viewBox: '0 0 16 16', width: 13, height: 13, 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
+      h('path', { d: 'M3.5 8.5l3 3 6-7' }),
+    )
 
     /** The selection pill, and the card it turns into. */
     function Surface(props) {
@@ -167,8 +202,10 @@ window.__ModuleLoader__.load({
       const [failed, setFailed] = React.useState('')
       const [saved, setSaved] = React.useState(false)
       const [speaking, setSpeaking] = React.useState(false)
+      const [copied, setCopied] = React.useState(false)
       const run = React.useRef(0)
       const stop = React.useRef(null)
+      const copiedTimer = React.useRef(null)
 
       const close = React.useCallback(() => {
         run.current += 1
@@ -179,6 +216,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => () => {
         run.current += 1
         if (stop.current) stop.current()
+        if (copiedTimer.current) clearTimeout(copiedTimer.current)
       }, [])
 
       const explain = async () => {
@@ -233,6 +271,25 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const copy = async () => {
+        if (!data) return
+        const text = [
+          [data.word, data.ipa].filter(Boolean).join(' '),
+          data.pos,
+          data.meaning,
+          data.example ? `“${data.example}”` : '',
+          data.note,
+        ].filter(Boolean).join('\n')
+        const ok = await copyText(text)
+        if (!ok) return
+        setCopied(true)
+        if (copiedTimer.current) clearTimeout(copiedTimer.current)
+        copiedTimer.current = setTimeout(() => {
+          copiedTimer.current = null
+          setCopied(false)
+        }, 1500)
+      }
+
       const head = (word, ipa, extra) => h('div', { className: 'dshv-head' },
         h('span', { className: 'dshv-word' }, word),
         ipa ? h('span', { className: 'dshv-ipa' }, ipa) : null,
@@ -269,11 +326,19 @@ window.__ModuleLoader__.load({
       if (!data) return h('div', { className: 'dshv-card' }, h('div', { className: 'dshv-error' }, tr('card.failed')))
 
       return h('div', { className: 'dshv-card' },
-        head(data.word, data.ipa, typeof window.speechSynthesis === 'undefined' ? null : h('button', {
-          type: 'button', className: 'dshv-icon', title: speaking ? tr('card.stop') : tr('card.speak'),
-          'aria-label': speaking ? tr('card.stop') : tr('card.speak'),
-          onClick: toggleSpeech, onPointerDown: event => event.preventDefault(),
-        }, speaking ? IconStop : IconSpeaker)),
+        head(data.word, data.ipa, h(React.Fragment, null,
+          h('button', {
+            type: 'button', className: 'dshv-icon',
+            title: copied ? tr('card.copied') : tr('card.copy'),
+            'aria-label': copied ? tr('card.copied') : tr('card.copy'),
+            onClick: copy, onPointerDown: event => event.preventDefault(),
+          }, copied ? IconCheck : IconCopy),
+          typeof window.speechSynthesis === 'undefined' ? null : h('button', {
+            type: 'button', className: 'dshv-icon', title: speaking ? tr('card.stop') : tr('card.speak'),
+            'aria-label': speaking ? tr('card.stop') : tr('card.speak'),
+            onClick: toggleSpeech, onPointerDown: event => event.preventDefault(),
+          }, speaking ? IconStop : IconSpeaker),
+        )),
         data.pos ? h('div', { className: 'dshv-pos' }, data.pos) : null,
         h('div', { className: 'dshv-meaning' }, data.meaning),
         data.example ? h('div', { className: 'dshv-example' }, `“${data.example}”`) : null,

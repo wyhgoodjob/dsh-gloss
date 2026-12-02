@@ -21,6 +21,8 @@ full dictionary entry. That is what this plugin adds to the conversation.
   The plugin uses the model's lowest reasoning effort to keep the wait short.
 - **Speak** reads the word, the meaning, and the example. IPA stays on the card;
   it is not spoken.
+- **Copy** puts the word, IPA, meaning, example, and note on the clipboard with
+  one click.
 - **Save** writes the gloss to a local JSON glossary. The sentence around the
   selection is sent to your configured model provider; nothing else leaves the
   machine.

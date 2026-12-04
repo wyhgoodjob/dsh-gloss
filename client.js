@@ -7,6 +7,9 @@ window.__ModuleLoader__.load({
     const TYPE_ID = 'dsh-gloss/glossary'
     const KIND = 'gloss-glossary'
     const CHANNEL = '/api/gloss'
+    const MAX_CONTEXT = 1200
+    const CONTEXT_BEFORE = 400
+    const CONTEXT_AFTER = 700
 
     const en = {
       'menu.explain': 'Explain',
@@ -16,6 +19,8 @@ window.__ModuleLoader__.load({
       'card.retry': 'Try again',
       'card.save': 'Save',
       'card.saved': 'Saved',
+      'card.savedEarlier': 'Saved earlier',
+      'card.checkHere': 'Look up here',
       'card.speak': 'Read aloud',
       'card.copy': 'Copy gloss',
       'card.copied': 'Copied',
@@ -36,6 +41,8 @@ window.__ModuleLoader__.load({
       'card.retry': '重试',
       'card.save': '保存',
       'card.saved': '已保存',
+      'card.savedEarlier': '此前保存',
+      'card.checkHere': '按本句重查',
       'card.speak': '朗读',
       'card.copy': '复制释义',
       'card.copied': '已复制',
@@ -75,6 +82,8 @@ window.__ModuleLoader__.load({
 .dshv-meaning{font:var(--dsw-font-xs-13);line-height:1.5;margin-top:8px;overflow-wrap:anywhere}
 .dshv-example{font:var(--dsw-font-xs-13);line-height:1.5;margin-top:6px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dshv-note{font:var(--dsw-font-xxs-12);line-height:1.4;margin-top:6px;color:var(--dsw-alias-label-secondary)}
+.dshv-zh{font:var(--dsw-font-xs-13);line-height:1.5;margin-top:4px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dshv-saved{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:var(--dsw-font-xxs-12);line-height:1.4;margin-top:6px;color:var(--dsw-alias-label-secondary)}
 .dshv-foot{display:flex;align-items:center;gap:10px;margin-top:10px}
 .dshv-action{font:var(--dsw-font-xs-13);color:var(--dsw-alias-brand-primary);background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;padding:3px 10px;cursor:pointer}
 .dshv-action:hover{background:var(--dsw-alias-button-floating-hover)}
@@ -157,19 +166,56 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** The block of text around the live browser selection. */
-    function sentenceAround() {
+    let lastSelection = null
+
+    /** Remember the last real message selection before a click can collapse it. */
+    function rememberSelection() {
       try {
         const selection = window.getSelection()
-        if (!selection || selection.rangeCount === 0) return ''
-        const node = selection.anchorNode
+        if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return
+        const range = selection.getRangeAt(0)
+        const node = range.startContainer
         const element = node && node.nodeType === 3 ? node.parentElement : node
-        const block = element && element.closest ? element.closest('p,li,blockquote,td,h1,h2,h3,h4,h5,h6') : null
+        if (!element || !element.closest || element.closest('[data-text-interaction-source]') === null) return
+        lastSelection = { range: range.cloneRange(), text: selection.toString() }
+      } catch {}
+    }
+
+    /** A text window around the live selection, or the last real message selection. */
+    function contextAround(expectedText) {
+      try {
+        let range
+        const live = window.getSelection()
+        const matchesLive = expectedText === undefined || (live !== null && live.toString() === expectedText)
+        if (live && live.rangeCount > 0 && !live.isCollapsed && matchesLive) range = live.getRangeAt(0)
+        else if (lastSelection !== null) range = lastSelection.range
+        else if (live && live.rangeCount > 0 && !live.isCollapsed) range = live.getRangeAt(0)
+        if (range === undefined) return ''
+        const selected = (range.toString() || expectedText || lastSelection?.text || '').trim()
+        const node = range.startContainer
+        const element = node && node.nodeType === 3 ? node.parentElement : node
         const source = element && element.closest ? element.closest('[data-text-interaction-source]') : null
-        const raw = (block && block.textContent) || (source && source.textContent) || selection.toString()
-        return String(raw).replace(/\s+/gu, ' ').trim().slice(0, 600)
+        const block = element && element.closest ? element.closest('p,li,blockquote,td,th,pre,h1,h2,h3,h4,h5,h6') : null
+        const root = block ?? source
+        if (!root) return selected.replace(/\s+/gu, ' ').slice(0, MAX_CONTEXT)
+        const raw = root.textContent ?? ''
+        let offset = 0
+        try {
+          const before = range.cloneRange()
+          before.selectNodeContents(root)
+          before.setEnd(range.startContainer, range.startOffset)
+          offset = before.toString().length
+        } catch {}
+        if (offset === 0 && selected !== '') {
+          const found = raw.indexOf(selected)
+          if (found > 0) offset = found
+        }
+        const from = Math.max(0, offset - CONTEXT_BEFORE)
+        const to = Math.min(raw.length, offset + selected.length + CONTEXT_AFTER)
+        const context = raw.slice(from, to).replace(/\s+/gu, ' ').trim().slice(0, MAX_CONTEXT)
+        return context !== '' ? context : selected.replace(/\s+/gu, ' ').slice(0, MAX_CONTEXT)
       } catch {
-        return ''
+        return lastSelection?.text?.replace(/\s+/gu, ' ').slice(0, MAX_CONTEXT) ?? ''
       }
     }
 
@@ -198,7 +244,7 @@ window.__ModuleLoader__.load({
       const tr = key => lookupText(props.t, key)
       const [mode, setMode] = React.useState('menu')
       const [data, setData] = React.useState(null)
-      const [sentence, setSentence] = React.useState('')
+      const [context, setContext] = React.useState('')
       const [failed, setFailed] = React.useState('')
       const [saved, setSaved] = React.useState(false)
       const [speaking, setSpeaking] = React.useState(false)
@@ -222,19 +268,38 @@ window.__ModuleLoader__.load({
       const explain = async () => {
         const selected = readText()
         if (!selected) { close(); return }
-        const context = sentenceAround()
+        const around = contextAround(selected)
         const token = run.current + 1
         run.current = token
-        setSentence(context)
+        setContext(around)
         setFailed('')
         setData(null)
         setSaved(false)
         setMode('loading')
         try {
-          const value = await rpc('lookup', { text: selected, sentence: context, sessionId }, 25000)
+          const value = await rpc('lookup', { text: selected, context: around, sessionId }, 25000)
           if (run.current !== token) return
           setData(value)
           setSaved(Boolean(value.saved))
+          setMode('card')
+        } catch (error) {
+          if (run.current !== token) return
+          setFailed(error instanceof Error ? error.message : String(error))
+          setMode('error')
+        }
+      }
+
+      const lookupHere = async () => {
+        if (!data) return
+        const token = run.current + 1
+        run.current = token
+        setFailed('')
+        setMode('loading')
+        try {
+          const value = await rpc('lookup', { text: data.word, context, sessionId, fresh: true }, 25000)
+          if (run.current !== token) return
+          setData(value)
+          setSaved(false)
           setMode('card')
         } catch (error) {
           if (run.current !== token) return
@@ -262,7 +327,7 @@ window.__ModuleLoader__.load({
       const save = async () => {
         if (!data || saved) return
         try {
-          await rpc('save', { ...data, sentence }, 15000)
+          await rpc('save', { ...data, context }, 15000)
           setSaved(true)
           bus.bump()
         } catch (error) {
@@ -277,6 +342,7 @@ window.__ModuleLoader__.load({
           [data.word, data.ipa].filter(Boolean).join(' '),
           data.pos,
           data.meaning,
+          data.zh,
           data.example ? `“${data.example}”` : '',
           data.note,
         ].filter(Boolean).join('\n')
@@ -341,8 +407,18 @@ window.__ModuleLoader__.load({
         )),
         data.pos ? h('div', { className: 'dshv-pos' }, data.pos) : null,
         h('div', { className: 'dshv-meaning' }, data.meaning),
+        data.zh ? h('div', { className: 'dshv-zh' }, data.zh) : null,
         data.example ? h('div', { className: 'dshv-example' }, `“${data.example}”`) : null,
         data.note ? h('div', { className: 'dshv-note' }, data.note) : null,
+        data.saved && data.contextMatch === false
+          ? h('div', { className: 'dshv-saved' },
+            h('span', null, tr('card.savedEarlier')),
+            h('button', {
+              type: 'button', className: 'dshv-link',
+              onClick: lookupHere, onPointerDown: event => event.preventDefault(),
+            }, tr('card.checkHere')),
+          )
+          : null,
         h('div', { className: 'dshv-foot' },
           h('button', {
             type: 'button', className: 'dshv-action', disabled: saved,
@@ -384,6 +460,7 @@ window.__ModuleLoader__.load({
           }, speaking ? IconStop : IconSpeaker),
         ),
         h('div', { className: 'dshv-wmeaning' }, entry.meaning),
+        entry.zh ? h('div', { className: 'dshv-zh' }, entry.zh) : null,
         open && entry.example ? h('div', { className: 'dshv-wexample' }, `“${entry.example}”`) : null,
       )
     }
@@ -428,6 +505,11 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, dicts), 'gloss: locale')
+        ctx.effect(() => {
+          if (typeof document === 'undefined') return
+          document.addEventListener('selectionchange', rememberSelection)
+          return () => document.removeEventListener('selectionchange', rememberSelection)
+        }, 'gloss: selection memory')
         const t = ctx.locale.bind(NS)
         rpc = async (endpoint, payload, timeout = 20000) => {
           const controller = new AbortController()
@@ -444,6 +526,11 @@ window.__ModuleLoader__.load({
             const data = await response.json()
             if (!data || data.ok !== true) throw new Error(data && data.error && data.error.message ? data.error.message : 'Lookup failed.')
             return data.value
+          } catch (error) {
+            if (error !== null && typeof error === 'object' && error.name === 'AbortError') {
+              throw new Error('The lookup took too long. Try again.')
+            }
+            throw error
           } finally {
             clearTimeout(timer)
           }

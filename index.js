@@ -21,14 +21,21 @@ const DATA_FILE = join(DATA_DIR, 'glossary.json')
 const ROUTE = '/api/gloss'
 const MAX_LIST = 300
 const MAX_WORD = 160
-const MAX_SENTENCE = 600
+const MAX_CONTEXT = 1200
 
-const SYSTEM = 'You are a concise English dictionary for a Chinese learner who reads simple English. Reply with JSON only.'
+const SYSTEM = 'You explain the exact meaning of a word or phrase as it is used in a passage. The reader is a Chinese learner of English. Reply with JSON only.'
 const INSTRUCTIONS = [
-  'Explain the word or phrase as it is used in the sentence.',
-  'Use simple English a B1 learner can read. Do not translate into Chinese.',
+  'Explain the word or phrase as it is used in the passage. Choose that sense even if it is technical or uncommon.',
+  'Give one sense, not a list of dictionary senses. Write "meaning" as one sentence.',
+  'Keep "example" to one short sentence; leave it empty when an example would not help.',
+  'If the selection is an acronym, name, or technical term, expand it and say what it refers to in this passage.',
+  'Use plain English, but keep technical terms exact. Do not simplify away the meaning.',
+  'If the selection is an acronym or has no standard pronunciation, use an empty string for "ipa".',
+  'The passage is a window around the selection; it may start or end mid-sentence. Treat it as context, not as a broken document.',
+  'Add a short Chinese explanation in "zh" only when English alone may not make the sense clear to a Chinese learner: technical terms, abstract ideas, idioms, or an unusual sense. Write one Chinese sentence that explains the sense, not a word-for-word translation. Omit "zh" for simple concrete words. Keep "zh" under 60 Chinese characters.',
+  'If the passage does not determine the sense, give the most likely sense and say in "note" that the passage does not settle it. Never refuse to define the word. Keep "note" under 20 words.',
   'Reply with JSON only:',
-  '{"ipa":"international phonetic spelling","pos":"part of speech","meaning":"one short sentence","example":"one short example sentence","note":"optional, max 8 words"}',
+  '{"ipa":"...","pos":"...","meaning":"...","example":"...","note":"...","zh":"..."}',
 ].join('\n')
 
 let store
@@ -43,6 +50,12 @@ function clean(value) {
 /** Bound one optional string field. */
 function text(value, max = 300) {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
+}
+
+/** Bound one optional field, treating a model placeholder as absent. */
+function optional(value, max = 300) {
+  const result = text(value, max)
+  return /^(?:n\/?a|none|null|not needed|no|无|不需要)[.!。]?$/iu.test(result) ? '' : result
 }
 
 /** Stable wordbook key: the surface form, case-folded. */
@@ -114,105 +127,156 @@ function persist() {
   return writeChain
 }
 
-/** Pick the least reasoning effort the current model offers. */
-async function leastEffort(ctx, provider, model) {
-  try {
-    const info = await Promise.race([
-      ctx.llm.resolveModelInfo(provider, model),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('model info timeout')), 1200)),
-    ])
-    const efforts = info?.reasoning?.efforts
-    return Array.isArray(efforts) && efforts.length > 0 ? efforts[0].id : undefined
-  } catch {
-    return undefined
+/** Slice one balanced JSON object, respecting strings and escapes. */
+function objectAt(source, start) {
+  let depth = 0
+  let quoted = false
+  let escaped = false
+  for (let index = start; index < source.length; index += 1) {
+    const char = source[index]
+    if (quoted) {
+      if (escaped) escaped = false
+      else if (char === '\\') escaped = true
+      else if (char === '"') quoted = false
+      continue
+    }
+    if (char === '"') quoted = true
+    else if (char === '{') depth += 1
+    else if (char === '}') {
+      depth -= 1
+      if (depth === 0) return source.slice(start, index + 1)
+    }
   }
+  return null
 }
 
-/** Take the first JSON object out of a model reply. */
+/** Take the first complete JSON object out of a model reply. */
 function parseReply(raw) {
-  const trimmed = raw.trim()
-  const match = trimmed.match(/\{[\s\S]*\}/u)
-  if (match !== null) {
+  const source = String(raw).replace(/```(?:json)?/giu, '')
+  for (let start = source.indexOf('{'); start !== -1; start = source.indexOf('{', start + 1)) {
+    const candidate = objectAt(source, start)
+    if (candidate === null) continue
     try {
-      const parsed = JSON.parse(match[0])
-      if (parsed !== null && typeof parsed === 'object') return parsed
+      const parsed = JSON.parse(candidate)
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed
     } catch {}
   }
   return {}
 }
 
 /** Ask the default model for one contextual explanation. */
-async function explain(ctx, word, sentence, sessionId, signal) {
+async function explain(ctx, word, context, sessionId, signal) {
   const selection = ctx.agentDefaultModel.currentSelection()
   const provider = selection.provider
   const model = selection.model
-  const reasoningEffort = await leastEffort(ctx, provider, model)
+  const started = Date.now()
   const prompt = [
     `Word or phrase: ${JSON.stringify(word)}`,
-    `Sentence: ${JSON.stringify(sentence)}`,
+    `Passage around the selection: ${JSON.stringify(context)}`,
     INSTRUCTIONS,
   ].join('\n')
 
+  let prepared
+  try {
+    prepared = await ctx.llm.prepareCall({
+      provider,
+      model,
+      maxTokens: 600,
+    }, signal, (controls, info) => {
+      const first = info.reasoning?.efforts?.[0]
+      return first === undefined ? controls : { ...controls, reasoningEffort: first.id }
+    })
+  } catch (error) {
+    console.debug(`[gloss] ${JSON.stringify(word)} model=${model} prepare failed=${error instanceof Error ? error.message : String(error)} after=${Date.now() - started}ms`)
+    throw error
+  }
+  const preparedAt = Date.now()
+  const config = prepared.config
+  const reasoningEffort = config.reasoningEffort
+
   let reply = ''
-  const chunks = ctx.llm.stream({
-    provider,
-    model,
-    sessionId: sessionId || `gloss-${Date.now()}`,
-    ...reasoningEffort === undefined ? {} : { reasoningEffort },
-    system: SYSTEM,
-    messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
-    maxTokens: 320,
-    signal,
-  })
-  for await (const chunk of chunks) {
-    if (chunk.type === 'text-delta') {
-      reply += chunk.text
-      continue
-    }
-    if (chunk.type === 'finish') {
-      if (chunk.reason.kind === 'error') {
-        throw new Error(chunk.reason.failure?.message ?? 'The model failed to answer.')
+  let usage
+  let firstTextAt = 0
+  try {
+    const chunks = prepared.stream({
+      ...config,
+      system: SYSTEM,
+      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
+      sessionId: sessionId || `gloss-${Date.now()}`,
+      signal,
+    })
+    for await (const chunk of chunks) {
+      if (chunk.type === 'text-delta') {
+        if (firstTextAt === 0) firstTextAt = Date.now()
+        reply += chunk.text
+        continue
       }
-      if (chunk.reason.kind === 'aborted') throw new Error('The lookup was cancelled.')
+      if (chunk.type === 'usage') {
+        usage = chunk.usage
+        continue
+      }
+      if (chunk.type === 'finish') {
+        if (chunk.reason.kind === 'error') {
+          throw new Error(chunk.reason.failure?.message ?? 'The model failed to answer.')
+        }
+        if (chunk.reason.kind === 'aborted') throw new Error('The lookup was cancelled.')
+      }
     }
+  } catch (error) {
+    console.debug(`[gloss] ${JSON.stringify(word)} model=${model} effort=${reasoningEffort ?? 'default'} passage=${context.length} failed=${error instanceof Error ? error.message : String(error)} after=${Date.now() - started}ms`)
+    throw error
   }
 
   const parsed = parseReply(reply)
-  const meaning = text(parsed.meaning, 300) || text(reply, 300)
-  if (meaning === '') throw new Error('The model returned an empty answer.')
+  const plain = reply.replace(/```(?:json)?/giu, '').trim()
+  const fallback = /^[[{]/u.test(plain) ? '' : text(plain, 300)
+  const meaning = text(parsed.meaning, 300) || fallback
+  if (meaning === '') {
+    console.debug(`[gloss] ${JSON.stringify(word)} model=${model} effort=${reasoningEffort ?? 'default'} passage=${context.length} failed=unreadable reply=${reply.length}chars`)
+    throw new Error("The model's answer could not be read. Try again.")
+  }
+  console.debug(`[gloss] ${JSON.stringify(word)} model=${model} resolve=${preparedAt - started}ms effort=${reasoningEffort ?? 'default'} passage=${context.length} ttft=${firstTextAt === 0 ? '-' : `${firstTextAt - preparedAt}ms`} total=${Date.now() - started}ms tokens=${usage === undefined ? '?' : `${usage.inputTokens}/${usage.outputTokens}`}`)
   return {
-    ipa: text(parsed.ipa, 80),
-    pos: text(parsed.pos, 40),
+    ipa: optional(parsed.ipa, 80),
+    pos: optional(parsed.pos, 40),
     meaning,
-    example: text(parsed.example, 300),
-    note: text(parsed.note, 120),
+    example: optional(parsed.example, 300),
+    note: optional(parsed.note, 160),
+    zh: optional(parsed.zh, 160),
   }
 }
 
 /** Explain a selection, reusing a saved entry or a recent answer when possible. */
 async function lookup(ctx, payload, signal, cache) {
   const word = clean(payload?.text).slice(0, MAX_WORD)
-  const sentence = clean(payload?.sentence).slice(0, MAX_SENTENCE)
+  const context = clean(payload?.context ?? payload?.sentence).slice(0, MAX_CONTEXT)
   const sessionId = clean(payload?.sessionId)
+  const forceFresh = payload?.fresh === true
   if (word === '') throw new Error('Nothing is selected.')
 
-  const existing = await withLock(async () => {
-    const state = await load()
-    const found = state.entries[keyOf(word)]
-    if (found === undefined) return null
-    found.lastSeenAt = Date.now()
-    found.seenCount = (found.seenCount ?? 1) + 1
-    await persist()
-    return found
-  })
-  if (existing !== null) return { ...existing, saved: true }
+  let existing = null
+  if (!forceFresh) {
+    existing = await withLock(async () => {
+      const state = await load()
+      const found = state.entries[keyOf(word)]
+      if (found === undefined) return null
+      found.lastSeenAt = Date.now()
+      found.seenCount = (found.seenCount ?? 1) + 1
+      await persist()
+      return found
+    })
+  }
+  if (existing !== null) {
+    const savedContext = clean(existing.context ?? existing.sentence)
+    return { ...existing, saved: true, contextMatch: savedContext === context }
+  }
 
-  const cacheKey = `${word}\u0000${sentence}`
+  const cacheKey = `${word}\u0000${context}`
   const hit = cache.get(cacheKey)
   if (hit !== undefined) return { ...hit, saved: false }
 
-  const explained = await explain(ctx, word, sentence, sessionId, signal)
-  const fresh = { word, ...explained, sentence }
+  const explained = await explain(ctx, word, context, sessionId, signal)
+  const fresh = { word, ...explained, context }
   if (cache.size >= 200) cache.delete(cache.keys().next().value)
   cache.set(cacheKey, fresh)
   return { ...fresh, saved: false }
@@ -229,12 +293,13 @@ async function save(payload) {
     const previous = state.entries[key]
     const entry = {
       word,
-      ipa: text(payload.ipa, 80),
-      pos: text(payload.pos, 40),
+      ipa: optional(payload.ipa, 80),
+      pos: optional(payload.pos, 40),
       meaning: text(payload.meaning, 300),
-      example: text(payload.example, 300),
-      note: text(payload.note, 120),
-      sentence: text(payload.sentence, MAX_SENTENCE),
+      example: optional(payload.example, 300),
+      note: optional(payload.note, 160),
+      zh: optional(payload.zh, 160),
+      context: text(payload.context ?? payload.sentence, MAX_CONTEXT),
       createdAt: previous?.createdAt ?? now,
       lastSeenAt: now,
       seenCount: previous?.seenCount ?? 1,

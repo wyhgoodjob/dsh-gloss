@@ -17,7 +17,9 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "README.zh.md"
+    "README.md",
+    "README.zh.md",
+    "KNOWN-ISSUES.md"
   ],
   "dsh": {
     "bundle": {

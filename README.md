@@ -7,7 +7,9 @@ and keep a local glossary.
 
 ![Gloss card](docs/card.png)
 
-**Status:** early prototype. The UI and the lookup prompt may change.
+**Status:** early prototype, usable. Tested with DeepSeek V4.1 Flash on DSH
+`0.2.2-rc.5`. The UI and the lookup prompt may change. See
+[KNOWN-ISSUES.md](KNOWN-ISSUES.md) for limitations and the roadmap.
 
 A *gloss* is a short explanation of a word as it is used in a sentence — not a
 full dictionary entry. That is what this plugin adds to the conversation.
@@ -18,12 +20,15 @@ full dictionary entry. That is what this plugin adds to the conversation.
   pill appears where the built-in quote button used to be.
 - **Explain** asks the model currently selected in DSH for one contextual gloss:
   IPA, part of speech, a short meaning, an example, and an optional usage note.
-  The plugin uses the model's lowest reasoning effort to keep the wait short.
+  It sends a short passage around the selection, so the model sees the sentence
+  the word belongs to. The plugin uses the model's lowest reasoning effort to
+  keep the wait short. For a technical or abstract sense, the model may add a
+  short Chinese explanation; for a simple word it stays English only.
 - **Speak** reads the word, the meaning, and the example. IPA stays on the card;
   it is not spoken.
-- **Copy** puts the word, IPA, meaning, example, and note on the clipboard with
-  one click.
-- **Save** writes the gloss to a local JSON glossary. The sentence around the
+- **Copy** puts the word, IPA, meaning, example, note, and any Chinese
+  explanation on the clipboard with one click.
+- **Save** writes the gloss to a local JSON glossary. A short passage around the
   selection is sent to your configured model provider; nothing else leaves the
   machine.
 - **Glossary** opens as a right-sidebar page. Cards are ordered by the last time
@@ -81,10 +86,17 @@ stored fields may change between versions.
 ## How it works
 
 - The host half registers one authenticated route and calls the current model
-  for a short contextual gloss.
+  for a short contextual gloss. It selects the model's lowest reasoning effort
+  for each lookup and remembers the source passage with each saved entry.
 - The client half renders the selection pill, the result card, and the
   right-sidebar glossary.
 - Saved entries are written atomically to the local JSON file.
+
+## Known issues
+
+Lookups are usable but still a little slow: the card waits for the whole JSON
+reply instead of streaming the meaning first. Streaming and a dedicated fast
+model are on the roadmap. See [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 ## License
 

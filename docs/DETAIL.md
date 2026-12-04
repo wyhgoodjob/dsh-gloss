@@ -9,8 +9,11 @@ English voice.
 listed most-recently-seen first. Click a card to see the example.
 
 The host half asks the model currently selected in DSH for the gloss, with the
-lowest reasoning effort the model offers and the conversation's session id. The
-glossary lives at:
+lowest reasoning effort the model offers and the conversation's session id. It
+sends a short text window around the selection, not the start of the paragraph,
+so the model sees the sentence the word belongs to. For a technical or abstract
+sense the model may add a short Chinese explanation; otherwise the gloss stays
+English only. The glossary lives at:
 
 ```
 ~/.dsh/gloss/glossary.json

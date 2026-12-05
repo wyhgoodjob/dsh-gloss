@@ -5,7 +5,11 @@ English | [中文](README.zh.md)
 Select a word or phrase in a DSH chat, get a short gloss in context, hear it,
 and keep a local glossary.
 
-![Gloss card](docs/card.png)
+![Selecting CRAQ in a 3FS passage and getting a contextual gloss](docs/demo.png)
+
+The card uses the passage around the selection. Here `CRAQ` is explained as the
+replication protocol 3FS uses, and the model adds a short Chinese line because
+the term is technical.
 
 **Status:** early prototype, usable. Tested with DeepSeek V4.1 Flash on DSH
 `0.2.2-rc.5`. The UI and the lookup prompt may change. See

@@ -19,7 +19,8 @@
     "icon.svg",
     "README.md",
     "README.zh.md",
-    "KNOWN-ISSUES.md"
+    "KNOWN-ISSUES.md",
+    "ROADMAP.md"
   ],
   "dsh": {
     "bundle": {

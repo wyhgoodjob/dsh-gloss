@@ -13,7 +13,8 @@ the term is technical.
 
 **Status:** early prototype, usable. Tested with DeepSeek V4.1 Flash on DSH
 `0.2.2-rc.5`. The UI and the lookup prompt may change. See
-[KNOWN-ISSUES.md](KNOWN-ISSUES.md) for limitations and the roadmap.
+[KNOWN-ISSUES.md](KNOWN-ISSUES.md) for limitations and [ROADMAP.md](ROADMAP.md)
+for the direction.
 
 A *gloss* is a short explanation of a word as it is used in a sentence — not a
 full dictionary entry. That is what this plugin adds to the conversation.
@@ -96,11 +97,17 @@ stored fields may change between versions.
   right-sidebar glossary.
 - Saved entries are written atomically to the local JSON file.
 
+## Roadmap
+
+The plugin currently stops at capture. The next direction is the loop around
+it: an inbox for lookups, a small daily review, and a scheduler that keeps the
+collection from becoming a backlog. See [ROADMAP.md](ROADMAP.md).
+
 ## Known issues
 
 Lookups are usable but still a little slow: the card waits for the whole JSON
 reply instead of streaming the meaning first. Streaming and a dedicated fast
-model are on the roadmap. See [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+model are still open. See [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 ## License
 

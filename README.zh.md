@@ -8,7 +8,7 @@
 
 卡片看的是选区所在的句子：图里 `CRAQ` 按 3FS 的语境解释成复制协议；因为它是技术术语，模型补了一句中文。
 
-**状态：** 早期原型，可以使用。已在 DSH `0.2.2-rc.5` + DeepSeek V4.1 Flash 上测试。界面和查词用的提示词都可能调整。已知问题和路线图见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)。
+**状态：** 早期原型，可以使用。已在 DSH `0.2.2-rc.5` + DeepSeek V4.1 Flash 上测试。界面和查词用的提示词都可能调整。已知问题见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)，未来方向见 [ROADMAP.md](ROADMAP.md)。
 
 *gloss* 指对句子中某个词用法的简短说明，不是完整的词典条目。
 
@@ -69,9 +69,13 @@ dsh plugin --profile web add /path/to/dsh-gloss
 - 客户端渲染选区小条、结果卡片和右侧栏的生词本页面。
 - 保存时原子写入本地 JSON 文件。
 
+## 路线图
+
+现在它停在“采集”。下一步是补上闭环：一个低摩擦的收件箱、每天几分钟的复习队列，以及不会让收藏变成负担的调度。详见 [ROADMAP.md](ROADMAP.md)。
+
 ## 已知问题
 
-查词可用，但仍然偏慢：卡片会等模型返回完整 JSON 后才显示。流式输出和专用快模型在路线图里。详见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)。
+查词可用，但仍然偏慢：卡片会等模型返回完整 JSON 后才显示。流式输出和专用快模型仍待实现。详见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)。
 
 ## 许可证
 

@@ -91,3 +91,9 @@ includes the model, effort, passage length, timing, and the failure reason:
 
 Include that line when reporting an issue. It says whether the problem is
 context capture, model resolution, a provider error, or an unreadable reply.
+
+## See also
+
+[ROADMAP.md](ROADMAP.md) describes the direction behind these limitations: the
+capture inbox, the daily review queue, and the scheduling work that would make
+the glossary a habit rather than a backlog.

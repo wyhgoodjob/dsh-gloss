@@ -9,6 +9,10 @@ larger: how does the answer become part of a habit?
 The bottleneck is no longer explanation. It is the distance between noticing a
 word and meeting it again.
 
+The first step is now in the build: **the Gloss Inbox**. Explain records a
+candidate, the popover closes, and a small queue fills the cards in the
+background. The daily review is next.
+
 ## The loop
 
 A vocabulary tool lives or dies on a loop:
@@ -32,7 +36,7 @@ possible moment: in the middle of reading.
 
 Direction:
 
-- Let Explain record a candidate, and let Save promote it. Capture first,
+- Let Explain record a candidate, and let Keep promote it. Capture first,
   classify later.
 - Keep an inbox of recent lookups. Triage it in a short weekly pass, not one
   decision at a time.
@@ -71,8 +75,9 @@ Direction:
 
 ## A possible sequence
 
-1. **An inbox for lookups.** Explain records a candidate; Save promotes it; a
-   weekly triage keeps the collection honest.
+1. **An inbox for lookups.** Done in the current build: Explain records a
+   candidate, the popover closes, and up to three lookups run in parallel. Keep
+   promotes a card to the glossary; a weekly triage surface is still ahead.
 2. **A daily review.** A small due queue, a visible time estimate, and a
    scheduler that protects the reader from their own enthusiasm.
 3. **A quieter reading flow.** Prefetch, instant gloss, and progressive detail,

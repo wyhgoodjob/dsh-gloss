@@ -1,26 +1,32 @@
 # dsh-gloss
 
-Select text in a chat and pick **Explain** to get a short gloss — an explanation
-of the word as it is used in that sentence — read aloud with the browser's
-English voice.
+Select text in a chat and pick **Explain**. The gloss does not open in a modal;
+it lands in the **Gloss Inbox** in the right sidebar while you keep reading.
+Up to three lookups run at once and the rest queue, so you can select several
+words in one paragraph without waiting for each answer.
 
-**Save** keeps the gloss in a local glossary. Open it from the right sidebar's
-**+** menu, or from the **Glossary** link inside the card. Saved glosses are
-listed most-recently-seen first. Click a card to see the example.
+Each inbox card shows the word, its contextual meaning, an optional Chinese
+line, the source passage, and its session and time. **Summary** groups the day's
+finished lookups by spelling and lists every occurrence with its context, so the
+same word can be compared across sentences. **Keep** writes a card to the local
+glossary; **Clear done** tidies the inbox.
 
 The host half asks the model currently selected in DSH for the gloss, with the
 lowest reasoning effort the model offers and the conversation's session id. It
 sends a short text window around the selection, not the start of the paragraph,
 so the model sees the sentence the word belongs to. For a technical or abstract
 sense the model may add a short Chinese explanation; otherwise the gloss stays
-English only. The glossary lives at:
+English only.
+
+The long-term glossary lives at:
 
 ```
 ~/.dsh/gloss/glossary.json
 ```
 
+The inbox is browser-local (`localStorage`) and is not synced across browsers.
 The first run imports a glossary from an earlier build when the new file does
-not exist. The file is plain JSON so another tool can read it later.
+not exist. The glossary file is plain JSON so another tool can read it later.
 
 No free dictionary API is used. Pronunciation depends on the voices installed in
 the browser; on a Linux browser without English voices the speaker button may

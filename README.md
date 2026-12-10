@@ -2,14 +2,15 @@
 
 English | [中文](README.zh.md)
 
-Select a word or phrase in a DSH chat, get a short gloss in context, hear it,
-and keep a local glossary.
+Select a word or phrase in a DSH chat. The gloss arrives in a side-panel
+inbox while you keep reading; keep the useful ones in a local glossary.
 
-![Selecting CRAQ in a 3FS passage and getting a contextual gloss](docs/demo.png)
+![The Gloss Inbox beside a 3FS passage: CRAQ and lease are done, idempotent is still loading](docs/demo.png)
 
-The card uses the passage around the selection. Here `CRAQ` is explained as the
-replication protocol 3FS uses, and the model adds a short Chinese line because
-the term is technical.
+**Explain** sends a card to the **Gloss Inbox** while you keep reading. Up to
+three lookups run at once; the card fills in when the model answers. **Summary**
+groups the day's occurrences by spelling and keeps each context separate, so the
+same word can be compared across sentences.
 
 **Status:** early prototype, usable. Tested with DeepSeek V4.1 Flash on DSH
 `0.2.2-rc.5`. The UI and the lookup prompt may change. See
@@ -23,28 +24,34 @@ full dictionary entry. That is what this plugin adds to the conversation.
 
 - **Select text** in any assistant or user message. A small **Explain / Quote**
   pill appears where the built-in quote button used to be.
-- **Explain** asks the model currently selected in DSH for one contextual gloss:
-  IPA, part of speech, a short meaning, an example, and an optional usage note.
-  It sends a short passage around the selection, so the model sees the sentence
-  the word belongs to. The plugin uses the model's lowest reasoning effort to
-  keep the wait short. For a technical or abstract sense, the model may add a
-  short Chinese explanation; for a simple word it stays English only.
-- **Speak** reads the word, the meaning, and the example. IPA stays on the card;
-  it is not spoken.
-- **Copy** puts the word, IPA, meaning, example, note, and any Chinese
+- **Explain** drops a card into the **Gloss Inbox** in the right sidebar and
+  closes the popover immediately. The lookup runs in the background, up to three
+  at a time, so you can look up several words without waiting for each one.
+  The model receives a short passage around the selection, so it sees the
+  sentence the word belongs to. It gets the route's lowest reasoning effort to
+  keep the wait short. For a technical or abstract sense it may add a short
+  Chinese explanation; for a simple word it stays English only.
+- **Inbox** collects every lookup, newest first. A card fills in when the model
+  answers; queued, loading, and failed states stay visible. **Summary** groups
+  the day's finished lookups by spelling and lists every occurrence with its
+  context and source. It does not merge senses yet.
+- **Keep** writes a card to the long-term JSON glossary. A short passage around
+  the selection is sent to your configured model provider; nothing else leaves
+  the machine.
+- **Speak** reads the word, the meaning, and the example from an inbox card.
+  IPA stays on the card; it is not spoken.
+- **Copy** puts the word, IPA, meaning, example, note, context, and any Chinese
   explanation on the clipboard with one click.
-- **Save** writes the gloss to a local JSON glossary. A short passage around the
-  selection is sent to your configured model provider; nothing else leaves the
-  machine.
-- **Glossary** opens as a right-sidebar page. Cards are ordered by the last time
-  you looked the word up or saved it, so the words you touch most stay near the
-  top. Click a card to reveal the example; the speaker reads word + meaning.
+- **Glossary** remains the curated side-panel page. Cards are ordered by the
+  last time you looked the word up or kept it, so the words you touch most stay
+  near the top. Click a card to reveal the example; the speaker reads word +
+  meaning.
 
 ## Requirements
 
 - The DSH Web GUI. The client half is a Web client module.
-- The built-in `@deepseek-ai/dsh-message-quotes` plugin. The card renders in its
-  selection slot; the quote handler opens it.
+- The built-in `@deepseek-ai/dsh-message-quotes` plugin. The Explain / Quote pill
+  renders in its selection slot; the quote handler opens it.
 - A configured model route. The plugin uses the session's current default model.
 - A browser with at least one English voice for the speaker button. Without one,
   the button stays silent.
@@ -69,20 +76,31 @@ You can also add a local directory from **Settings → Plugins → Add plugin**.
 ## Use
 
 1. Select a word or a short phrase in a message.
-2. Click **Explain**.
-3. Click the speaker, or **Save**.
-4. Open the glossary from the card, or from the right sidebar's **+** menu.
+2. Click **Explain**. The popover closes at once; the card waits in the inbox.
+3. Keep reading, or select another word and press Explain again. Up to three
+   lookups run at once and the rest queue.
+4. When the paragraph is done, open **Gloss Inbox** from the toast, the sidebar
+   tab, or **Glossary → Gloss Inbox**.
+5. Read the cards, press **Keep** on the useful ones, or open **Summary** to see
+   the day's occurrences with their contexts. **Clear done** tidies the inbox.
 
 The gloss follows the sentence. For example, selecting `take off` in a sentence
-about a plane gives the “leave the ground” sense, not “remove clothes”.
+about a plane gives the “leave the ground” sense, not “remove clothes”. A word
+looked up twice in two different sentences becomes two inbox occurrences; the
+summary keeps them separate so `ABC` can be `ABC News` in one place and
+`American-born Chinese` in another.
 
 ## Data
 
-The glossary is plain JSON at:
+The long-term glossary is plain JSON at:
 
 ```
 ~/.dsh/gloss/glossary.json
 ```
+
+The Inbox is browser-local (`localStorage`) and is not synced between browsers.
+It keeps recent lookups for the daily summary; **Clear done** removes completed
+cards. Only **Keep** writes to the glossary file.
 
 The first run imports a glossary from an earlier build when the new file does
 not exist. Set `DSH_HOME` to move the DSH home; the glossary follows it. The
@@ -93,21 +111,24 @@ stored fields may change between versions.
 - The host half registers one authenticated route and calls the current model
   for a short contextual gloss. It selects the model's lowest reasoning effort
   for each lookup and remembers the source passage with each saved entry.
-- The client half renders the selection pill, the result card, and the
-  right-sidebar glossary.
-- Saved entries are written atomically to the local JSON file.
+- The client half renders the selection pill, the Gloss Inbox with its
+  three-at-a-time lookup queue, the daily summary, and the glossary.
+- Saved entries are written atomically to the local JSON file; inbox entries
+  stay in the browser.
 
 ## Roadmap
 
-The plugin currently stops at capture. The next direction is the loop around
-it: an inbox for lookups, a small daily review, and a scheduler that keeps the
-collection from becoming a backlog. See [ROADMAP.md](ROADMAP.md).
+The low-friction inbox is now in the build. The next direction is the loop
+around it: a small daily review, a scheduler that keeps the collection from
+becoming a backlog, and a way to triage the inbox. See
+[ROADMAP.md](ROADMAP.md).
 
 ## Known issues
 
-Lookups are usable but still a little slow: the card waits for the whole JSON
-reply instead of streaming the meaning first. Streaming and a dedicated fast
-model are still open. See [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+Lookups still wait for the model's full JSON reply, but the card now fills in
+the inbox asynchronously, so reading is not blocked. Streaming, a dedicated fast
+model, and cross-browser inbox sync are still open. See
+[KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 ## License
 

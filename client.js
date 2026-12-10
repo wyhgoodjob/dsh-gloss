@@ -6,10 +6,16 @@ window.__ModuleLoader__.load({
     const NS = 'gloss'
     const TYPE_ID = 'dsh-gloss/glossary'
     const KIND = 'gloss-glossary'
+    const INBOX_TYPE_ID = 'dsh-gloss/inbox'
+    const INBOX_KIND = 'gloss-inbox'
     const CHANNEL = '/api/gloss'
     const MAX_CONTEXT = 1200
     const CONTEXT_BEFORE = 400
     const CONTEXT_AFTER = 700
+    const INBOX_KEY = 'dsh-gloss:inbox:v1'
+    const INBOX_SEEN_KEY = 'dsh-gloss:inbox-seen'
+    const INBOX_LIMIT = 300
+    const MAX_ACTIVE_LOOKUPS = 3
 
     const en = {
       'menu.explain': 'Explain',
@@ -32,6 +38,40 @@ window.__ModuleLoader__.load({
       'wordbook.description': 'The words you saved while reading.',
       'wordbook.empty': 'No glosses yet. Select text in a chat and save one.',
       'wordbook.saved': 'saved',
+      'inbox.title': 'Gloss Inbox',
+      'inbox.description': 'Words you looked up while reading, kept out of the way.',
+      'inbox.today': 'Today',
+      'inbox.unique': 'unique',
+      'inbox.pending': 'pending',
+      'inbox.summary': 'Summary',
+      'inbox.back': 'Back',
+      'inbox.clear': 'Clear done',
+      'inbox.empty': 'No lookups yet. Select a word and press Explain.',
+      'inbox.queued': 'Queued',
+      'inbox.loading': 'Looking up…',
+      'inbox.failed': 'Could not look it up.',
+      'inbox.interrupted': 'Interrupted by a reload. Try again.',
+      'inbox.retry': 'Try again',
+      'inbox.keep': 'Keep',
+      'inbox.kept': 'Kept',
+      'inbox.remove': 'Dismiss',
+      'inbox.open': 'Open',
+      'inbox.added': 'Added to Gloss Inbox',
+      'inbox.already': 'Already in the inbox',
+      'inbox.occurrences': 'occurrences',
+      'inbox.copySummary': 'Copy summary',
+      'inbox.copied': 'Copied',
+      'inbox.context': 'Context',
+      'inbox.session': 'Session',
+      'inbox.savedEarlier': 'Saved earlier',
+      'inbox.glossary': 'Glossary',
+      'inbox.summaryEmpty': 'Nothing finished today yet.',
+      'inbox.summaryNote': 'The same word can mean different things in different contexts. Occurrences are listed separately.',
+      'inbox.earlier': 'Earlier',
+      'inbox.yesterday': 'Yesterday',
+      'inbox.justNow': 'just now',
+      'inbox.details': 'Details',
+      'inbox.hide': 'Hide',
     }
     const zh = {
       'menu.explain': '解释',
@@ -54,6 +94,40 @@ window.__ModuleLoader__.load({
       'wordbook.description': '阅读时保存的词。',
       'wordbook.empty': '还没有词。在对话里选中文字并保存。',
       'wordbook.saved': '已保存',
+      'inbox.title': '查词收件箱',
+      'inbox.description': '阅读时查过的词，先放在这里，不挡阅读。',
+      'inbox.today': '今天',
+      'inbox.unique': '个不同词',
+      'inbox.pending': '个查询中',
+      'inbox.summary': '汇总',
+      'inbox.back': '返回',
+      'inbox.clear': '清空已完成',
+      'inbox.empty': '还没有查词。选中一个词，点“解释”。',
+      'inbox.queued': '排队中',
+      'inbox.loading': '查询中…',
+      'inbox.failed': '查询失败。',
+      'inbox.interrupted': '页面刷新，查询中断了。重试即可。',
+      'inbox.retry': '重试',
+      'inbox.keep': '收藏',
+      'inbox.kept': '已收藏',
+      'inbox.remove': '忽略',
+      'inbox.open': '打开',
+      'inbox.added': '已加入查词收件箱',
+      'inbox.already': '收件箱里已有',
+      'inbox.occurrences': '次出现',
+      'inbox.copySummary': '复制汇总',
+      'inbox.copied': '已复制',
+      'inbox.context': '上下文',
+      'inbox.session': '会话',
+      'inbox.savedEarlier': '此前保存',
+      'inbox.glossary': '生词本',
+      'inbox.summaryEmpty': '今天还没有完成的查询。',
+      'inbox.summaryNote': '同一个词在不同上下文里可能是不同意思，这里按每次出现分别列出，暂不合并。',
+      'inbox.earlier': '更早',
+      'inbox.yesterday': '昨天',
+      'inbox.justNow': '刚刚',
+      'inbox.details': '详情',
+      'inbox.hide': '收起',
     }
     const dicts = { en, zh, ja: en, es: en, fr: en, de: en, ru: en, pt: en }
 
@@ -102,6 +176,43 @@ window.__ModuleLoader__.load({
 .dshv-wmeaning{font:var(--dsw-font-xs-13);line-height:1.5;margin-top:6px;overflow-wrap:anywhere}
 .dshv-wexample{font:var(--dsw-font-xs-13);line-height:1.5;margin-top:6px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dshv-empty{font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-secondary);padding:16px 12px;line-height:1.5}
+.dshv-inbox{display:flex;flex-direction:column;gap:10px;padding:12px;overflow:auto;height:100%;box-sizing:border-box}
+.dshv-inbox-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:0 2px}
+.dshv-inbox-title{font:var(--dsw-font-base-strong-16)}
+.dshv-inbox-meta{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);margin-top:2px;line-height:1.4}
+.dshv-inbox-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.dshv-inbox-btn{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);background:transparent;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+.dshv-inbox-btn:hover{background:var(--dsw-alias-button-floating-hover);color:var(--dsw-alias-label-primary)}
+.dshv-inbox-btn[disabled]{opacity:.45;cursor:default}
+.dshv-inbox-day{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);margin:6px 2px 0;letter-spacing:.03em;text-transform:uppercase}
+.dshv-icard{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:10px 11px;background:var(--dsw-alias-bg-layer-1);user-select:text;-webkit-user-select:text}
+.dshv-icard:hover{border-color:var(--dsw-alias-border-l2)}
+.dshv-icard[data-status="error"]{border-color:var(--dsw-alias-state-error-primary)}
+.dshv-ihead{display:flex;align-items:baseline;gap:8px}
+.dshv-iword{font:var(--dsw-font-base-strong-16);overflow-wrap:anywhere}
+.dshv-ipos{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);font-style:italic}
+.dshv-ispacer{flex:1 1 auto}
+.dshv-istatus{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-label-secondary);display:inline-block;flex:0 0 auto}
+.dshv-istatus[data-s="queued"],.dshv-istatus[data-s="loading"]{background:var(--dsw-alias-brand-primary);animation:dshv-pulse 1.2s ease-in-out infinite}
+.dshv-istatus[data-s="done"]{background:var(--dsw-alias-state-success-primary,#3fb950)}
+.dshv-istatus[data-s="error"]{background:var(--dsw-alias-state-error-primary)}
+@keyframes dshv-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.dshv-iskel{height:9px;border-radius:4px;background:var(--dsw-alias-border-l1);margin-top:7px;animation:dshv-pulse 1.2s ease-in-out infinite}
+.dshv-iskel.short{width:55%}
+.dshv-ictx{font:var(--dsw-font-xxs-12);line-height:1.45;color:var(--dsw-alias-label-secondary);margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.dshv-isrc{font:var(--dsw-font-xxs-12);line-height:1.4;color:var(--dsw-alias-label-secondary);margin-top:5px;opacity:.8;overflow-wrap:anywhere}
+.dshv-iactions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.dshv-iactions .dshv-icon{width:22px;height:22px}
+.dshv-summary{display:flex;flex-direction:column;gap:10px}
+.dshv-summary-note{font:var(--dsw-font-xxs-12);line-height:1.45;color:var(--dsw-alias-label-secondary);padding:0 2px}
+.dshv-summary-group{border-top:1px solid var(--dsw-alias-border-l1);padding-top:8px}
+.dshv-summary-word{display:flex;align-items:baseline;gap:8px;font:var(--dsw-font-base-strong-16);overflow-wrap:anywhere}
+.dshv-summary-count{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);font-weight:400}
+.dshv-summary-occ{border-left:2px solid var(--dsw-alias-border-l2);padding:2px 0 2px 8px;margin-top:7px}
+.dshv-summary-occ .dshv-meaning{margin-top:0}
+.dshv-summary-occ .dshv-ictx{margin-top:4px}
+.dshv-toast{position:fixed;right:20px;bottom:20px;z-index:2147483000;display:flex;align-items:center;gap:10px;max-width:min(360px,calc(100vw - 32px));background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-panel);border-radius:10px;padding:9px 12px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
+.dshv-toast button{font:inherit;color:var(--dsw-alias-brand-primary);background:transparent;border:none;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 `
 
     if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css="dsh-gloss"]') === null) {
@@ -118,6 +229,216 @@ window.__ModuleLoader__.load({
       listeners: new Set(),
       bump() { for (const listener of [...bus.listeners]) listener() },
       subscribe(listener) { bus.listeners.add(listener); return () => bus.listeners.delete(listener) },
+    }
+
+    let openInbox = () => {}
+    let inboxToast = null
+    let inboxToastTimer = null
+
+    /** Stable identity for one inbox entry. */
+    function newId() {
+      try {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+      } catch {}
+      return `gloss-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    }
+
+    /** Local calendar day key. */
+    function dayKey(value) {
+      return new Date(value).toDateString()
+    }
+
+    /** Display a local clock time. */
+    function clock(value) {
+      try { return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } catch { return '' }
+    }
+
+    /** Auto-captured lookups, newest first. */
+    const inbox = {
+      items: [],
+      listeners: new Set(),
+      loaded: false,
+      init() {
+        if (this.loaded) return
+        this.loaded = true
+        try {
+          const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(INBOX_KEY)
+          if (raw !== null) {
+            const parsed = JSON.parse(raw)
+            if (Array.isArray(parsed)) {
+              this.items = parsed
+                .filter(item => item !== null && typeof item === 'object' && typeof item.id === 'string' && typeof item.word === 'string')
+                .map(item => item.status === 'queued' || item.status === 'loading'
+                  ? { ...item, status: 'error', error: '', interrupted: true }
+                  : item)
+            }
+          }
+        } catch {}
+        this.prune()
+        this.persist()
+      },
+      keyOf(word, context) {
+        return `${String(word).toLowerCase()}\u0000${String(context)}`
+      },
+      snapshot() { return [...this.items] },
+      has(id) { return this.items.some(item => item.id === id) },
+      get(id) { return this.items.find(item => item.id === id) },
+      add(entry) {
+        const key = this.keyOf(entry.word, entry.context)
+        const today = dayKey(Date.now())
+        const existing = this.items.find(item => item.key === key && dayKey(item.createdAt) === today)
+        if (existing !== undefined) return { item: existing, existing: true }
+        const item = {
+          id: newId(),
+          key,
+          word: entry.word,
+          context: entry.context,
+          sessionId: String(entry.sessionId ?? ''),
+          source: entry.source ?? {},
+          createdAt: Date.now(),
+          status: 'queued',
+          result: undefined,
+          error: '',
+          saved: false,
+        }
+        this.items.unshift(item)
+        this.prune()
+        this.persist()
+        this.emit()
+        return { item, existing: false }
+      },
+      update(id, patch) {
+        const index = this.items.findIndex(item => item.id === id)
+        if (index === -1) return undefined
+        this.items[index] = { ...this.items[index], ...patch }
+        this.persist()
+        this.emit()
+        return this.items[index]
+      },
+      remove(id) {
+        const before = this.items.length
+        this.items = this.items.filter(item => item.id !== id)
+        if (this.items.length === before) return
+        this.persist()
+        this.emit()
+      },
+      clearDone() {
+        this.items = this.items.filter(item => item.status !== 'done')
+        this.persist()
+        this.emit()
+      },
+      pendingCount() {
+        return this.items.filter(item => item.status === 'queued' || item.status === 'loading').length
+      },
+      today() {
+        const key = dayKey(Date.now())
+        return this.items.filter(item => dayKey(item.createdAt) === key)
+      },
+      prune() {
+        this.items.sort((left, right) => (right.createdAt ?? 0) - (left.createdAt ?? 0))
+        if (this.items.length > INBOX_LIMIT) this.items = this.items.slice(0, INBOX_LIMIT)
+      },
+      persist() {
+        try {
+          if (typeof localStorage !== 'undefined') localStorage.setItem(INBOX_KEY, JSON.stringify(this.items))
+        } catch {}
+      },
+      subscribe(listener) {
+        this.listeners.add(listener)
+        return () => this.listeners.delete(listener)
+      },
+      emit() { for (const listener of [...this.listeners]) listener() },
+    }
+
+    inbox.init()
+
+    /** One small, non-blocking toast for inbox feedback. */
+    function hideToast() {
+      if (inboxToastTimer !== null) { clearTimeout(inboxToastTimer); inboxToastTimer = null }
+      if (inboxToast !== null) { inboxToast.remove(); inboxToast = null }
+    }
+
+    function showToast(message, actionLabel, action) {
+      if (typeof document === 'undefined') return
+      hideToast()
+      const element = document.createElement('div')
+      element.className = 'dshv-toast'
+      const label = document.createElement('span')
+      label.textContent = message
+      element.appendChild(label)
+      if (actionLabel !== undefined && action !== undefined) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = actionLabel
+        button.addEventListener('click', () => { action(); hideToast() })
+        element.appendChild(button)
+      }
+      document.body.appendChild(element)
+      inboxToast = element
+      inboxToastTimer = setTimeout(hideToast, 4500)
+    }
+
+    /** Mark first-run discoverability so later lookups do not steal focus. */
+    function firstInboxLookup() {
+      try {
+        if (typeof localStorage === 'undefined') return false
+        if (localStorage.getItem(INBOX_SEEN_KEY) === '1') return false
+        localStorage.setItem(INBOX_SEEN_KEY, '1')
+        return true
+      } catch { return false }
+    }
+
+    /** Queue lookups so one reading session can request several words at once. */
+    const lookupQueue = []
+    const activeLookups = new Set()
+
+    function enqueueLookup(item) {
+      if (item === undefined || item === null) return
+      if (activeLookups.has(item.id) || lookupQueue.some(entry => entry.id === item.id)) return
+      lookupQueue.push(item)
+      pumpLookups()
+    }
+
+    function pumpLookups() {
+      while (activeLookups.size < MAX_ACTIVE_LOOKUPS && lookupQueue.length > 0) {
+        const item = lookupQueue.shift()
+        if (!inbox.has(item.id)) continue
+        const current = inbox.get(item.id)
+        if (current === undefined || current.status === 'done') continue
+        activeLookups.add(item.id)
+        inbox.update(item.id, { status: 'loading', error: '', interrupted: false })
+        rpc('lookup', { text: item.word, context: item.context, sessionId: item.sessionId, fresh: item.fresh === true }, 30000)
+          .then(value => {
+            inbox.update(item.id, {
+              status: 'done',
+              result: value,
+              saved: Boolean(value.saved),
+              error: '',
+              interrupted: false,
+              fresh: false,
+            })
+          })
+          .catch(error => {
+            inbox.update(item.id, {
+              status: 'error',
+              error: error instanceof Error ? error.message : String(error),
+              interrupted: false,
+            })
+          })
+          .finally(() => {
+            activeLookups.delete(item.id)
+            pumpLookups()
+          })
+      }
+    }
+
+    function useInbox() {
+      const [items, setItems] = React.useState(() => inbox.snapshot())
+      React.useEffect(() => {
+        setItems(inbox.snapshot())
+        return inbox.subscribe(() => setItems(inbox.snapshot()))
+      }, [])
+      return items
     }
 
     /** Speak text with an English system voice when the page has one. */
@@ -219,6 +540,21 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Lightweight provenance for an inbox entry; the context is the real evidence. */
+    function sourceAround() {
+      try {
+        const selection = window.getSelection()
+        const node = selection?.anchorNode
+        const element = node && node.nodeType === 3 ? node.parentElement : node
+        return {
+          nodeKey: element?.closest?.('[data-chat-node-key]')?.getAttribute('data-chat-node-key') ?? '',
+          turn: element?.closest?.('[data-chat-turn]')?.getAttribute('data-chat-turn') ?? '',
+        }
+      } catch {
+        return {}
+      }
+    }
+
     const IconSpeaker = h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
       h('path', { d: 'M3 6.2h2.1L8 3.6v8.8L5.1 9.8H3z' }),
       h('path', { d: 'M10.4 5.6a3.2 3.2 0 0 1 0 4.8' }),
@@ -238,74 +574,32 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M3.5 8.5l3 3 6-7' }),
     )
 
-    /** The selection pill, and the card it turns into. */
+    /** The selection pill: Explain drops a card into the inbox and closes. */
     function Surface(props) {
       const { readText, dismiss, clearSelection, inputActions, sessionId } = props
       const tr = key => lookupText(props.t, key)
-      const [mode, setMode] = React.useState('menu')
-      const [data, setData] = React.useState(null)
-      const [context, setContext] = React.useState('')
-      const [failed, setFailed] = React.useState('')
-      const [saved, setSaved] = React.useState(false)
-      const [speaking, setSpeaking] = React.useState(false)
-      const [copied, setCopied] = React.useState(false)
-      const run = React.useRef(0)
-      const stop = React.useRef(null)
-      const copiedTimer = React.useRef(null)
 
-      const close = React.useCallback(() => {
-        run.current += 1
-        if (stop.current) stop.current()
-        dismiss()
-      }, [dismiss])
-
-      React.useEffect(() => () => {
-        run.current += 1
-        if (stop.current) stop.current()
-        if (copiedTimer.current) clearTimeout(copiedTimer.current)
-      }, [])
-
-      const explain = async () => {
+      const explain = () => {
         const selected = readText()
-        if (!selected) { close(); return }
-        const around = contextAround(selected)
-        const token = run.current + 1
-        run.current = token
-        setContext(around)
-        setFailed('')
-        setData(null)
-        setSaved(false)
-        setMode('loading')
-        try {
-          const value = await rpc('lookup', { text: selected, context: around, sessionId }, 25000)
-          if (run.current !== token) return
-          setData(value)
-          setSaved(Boolean(value.saved))
-          setMode('card')
-        } catch (error) {
-          if (run.current !== token) return
-          setFailed(error instanceof Error ? error.message : String(error))
-          setMode('error')
+        if (!selected) { dismiss(); return }
+        const context = contextAround(selected)
+        const added = inbox.add({ word: selected, context, sessionId, source: sourceAround() })
+        dismiss()
+        if (added.existing) {
+          if (added.item.status === 'error') {
+            inbox.update(added.item.id, { status: 'queued', error: '', interrupted: false, fresh: false })
+            enqueueLookup({ ...added.item, status: 'queued', fresh: false })
+          }
+          openInbox()
+          showToast(tr('inbox.already'), tr('inbox.open'), openInbox)
+          return
         }
-      }
-
-      const lookupHere = async () => {
-        if (!data) return
-        const token = run.current + 1
-        run.current = token
-        setFailed('')
-        setMode('loading')
-        try {
-          const value = await rpc('lookup', { text: data.word, context, sessionId, fresh: true }, 25000)
-          if (run.current !== token) return
-          setData(value)
-          setSaved(false)
-          setMode('card')
-        } catch (error) {
-          if (run.current !== token) return
-          setFailed(error instanceof Error ? error.message : String(error))
-          setMode('error')
+        enqueueLookup(added.item)
+        if (firstInboxLookup()) {
+          openInbox()
+          return
         }
+        showToast(`${tr('inbox.added')} · ${inbox.pendingCount()} ${tr('inbox.pending')}`, tr('inbox.open'), openInbox)
       }
 
       const quote = () => {
@@ -316,120 +610,284 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const toggleSpeech = () => {
-        if (!data) return
-        if (speaking) { if (stop.current) stop.current(); return }
-        const text = [data.word, data.meaning, data.example].filter(Boolean).join('. ')
-        stop.current = speak(text, () => { setSpeaking(false); stop.current = null })
-        setSpeaking(true)
-      }
+      return h('div', { className: 'dshv-menu', role: 'group' },
+        h('button', { type: 'button', className: 'dshv-menu-btn', onClick: explain, onPointerDown: event => event.preventDefault() }, tr('menu.explain')),
+        h('button', { type: 'button', className: 'dshv-menu-btn', onClick: quote, onPointerDown: event => event.preventDefault() }, tr('menu.quote')),
+      )
+    }
 
-      const save = async () => {
-        if (!data || saved) return
-        try {
-          await rpc('save', { ...data, context }, 15000)
-          setSaved(true)
-          bus.bump()
-        } catch (error) {
-          setFailed(error instanceof Error ? error.message : String(error))
-          setMode('error')
-        }
-      }
+    /** The tab label, with a live count of pending lookups. */
+    function InboxTitle(props) {
+      const items = useInbox()
+      const pending = items.filter(item => item.status === 'queued' || item.status === 'loading').length
+      return h('span', null, `${lookupText(props.t, 'inbox.title')}${pending > 0 ? ` (${pending})` : ''}`)
+    }
 
-      const copy = async () => {
-        if (!data) return
-        const text = [
-          [data.word, data.ipa].filter(Boolean).join(' '),
-          data.pos,
-          data.meaning,
-          data.zh,
-          data.example ? `“${data.example}”` : '',
-          data.note,
-        ].filter(Boolean).join('\n')
-        const ok = await copyText(text)
-        if (!ok) return
-        setCopied(true)
-        if (copiedTimer.current) clearTimeout(copiedTimer.current)
-        copiedTimer.current = setTimeout(() => {
-          copiedTimer.current = null
-          setCopied(false)
-        }, 1500)
-      }
+    function shortSession(value) {
+      const id = String(value ?? '')
+      if (id === '') return ''
+      return id.length > 10 ? `${id.slice(0, 6)}…` : id
+    }
 
-      const head = (word, ipa, extra) => h('div', { className: 'dshv-head' },
-        h('span', { className: 'dshv-word' }, word),
-        ipa ? h('span', { className: 'dshv-ipa' }, ipa) : null,
-        h('span', { className: 'dshv-spacer' }),
-        extra ?? null,
-        h('button', { type: 'button', className: 'dshv-icon', title: tr('card.close'), 'aria-label': tr('card.close'), onClick: close, onPointerDown: event => event.preventDefault() }, IconClose),
+    function sourceLine(item, tr) {
+      const parts = []
+      if (item.sessionId) parts.push(`${tr('inbox.session')} ${shortSession(item.sessionId)}`)
+      if (item.source !== undefined && item.source !== null && item.source.turn) parts.push(`#${item.source.turn}`)
+      if (item.createdAt) parts.push(clock(item.createdAt))
+      return parts.join(' · ')
+    }
+
+    /** One card in the inbox: queued, loading, done, or failed. */
+    function InboxCard({ item, t, speaking, copied, onSpeak, onCopy, onKeep, onRefresh, onRemove, onRetry }) {
+      const tr = key => lookupText(t, key)
+      const [open, setOpen] = React.useState(false)
+      const result = item.result
+      const status = item.status ?? 'queued'
+      const done = status === 'done' && result !== undefined && result !== null
+
+      const head = h('div', { className: 'dshv-ihead' },
+        h('span', { className: 'dshv-istatus', 'data-s': status, 'aria-hidden': true }),
+        h('span', { className: 'dshv-iword' }, item.word),
+        done && result.ipa ? h('span', { className: 'dshv-ipa' }, result.ipa) : null,
+        done && result.pos ? h('span', { className: 'dshv-ipos' }, result.pos) : null,
+        h('span', { className: 'dshv-ispacer' }),
       )
 
-      if (mode === 'menu') {
-        return h('div', { className: 'dshv-menu', role: 'group' },
-          h('button', { type: 'button', className: 'dshv-menu-btn', onClick: explain, onPointerDown: event => event.preventDefault() }, tr('menu.explain')),
-          h('button', { type: 'button', className: 'dshv-menu-btn', onClick: quote, onPointerDown: event => event.preventDefault() }, tr('menu.quote')),
-        )
-      }
-
-      if (mode === 'loading') {
-        const selected = readText()
-        return h('div', { className: 'dshv-card' },
-          head(selected ? selected.slice(0, 60) : tr('card.loading'), ''),
-          h('div', { className: 'dshv-loading' }, tr('card.loading')),
-        )
-      }
-
-      if (mode === 'error') {
-        return h('div', { className: 'dshv-card' },
-          head(readText() ? readText().slice(0, 60) : tr('card.failed'), ''),
-          h('div', { className: 'dshv-error' }, failed || tr('card.failed')),
-          h('div', { className: 'dshv-foot' },
-            h('button', { type: 'button', className: 'dshv-action', onClick: explain, onPointerDown: event => event.preventDefault() }, tr('card.retry')),
+      if (status === 'queued' || status === 'loading') {
+        return h('div', { className: 'dshv-icard', 'data-status': status },
+          head,
+          h('div', { className: 'dshv-iskel' }),
+          h('div', { className: 'dshv-iskel short' }),
+          item.context ? h('div', { className: 'dshv-ictx', title: item.context }, item.context) : null,
+          h('div', { className: 'dshv-isrc' }, `${status === 'queued' ? tr('inbox.queued') : tr('inbox.loading')} · ${sourceLine(item, tr)}`),
+          h('div', { className: 'dshv-iactions' },
+            h('button', { type: 'button', className: 'dshv-link', onClick: onRemove, onPointerDown: event => event.preventDefault() }, tr('inbox.remove')),
           ),
         )
       }
 
-      if (!data) return h('div', { className: 'dshv-card' }, h('div', { className: 'dshv-error' }, tr('card.failed')))
+      if (status === 'error' || !done) {
+        return h('div', { className: 'dshv-icard', 'data-status': 'error' },
+          head,
+          h('div', { className: 'dshv-error' }, item.interrupted ? tr('inbox.interrupted') : (item.error || tr('inbox.failed'))),
+          item.context ? h('div', { className: 'dshv-ictx', title: item.context }, item.context) : null,
+          h('div', { className: 'dshv-isrc' }, sourceLine(item, tr)),
+          h('div', { className: 'dshv-iactions' },
+            h('button', { type: 'button', className: 'dshv-action', onClick: onRetry, onPointerDown: event => event.preventDefault() }, tr('inbox.retry')),
+            h('button', { type: 'button', className: 'dshv-link', onClick: onRemove, onPointerDown: event => event.preventDefault() }, tr('inbox.remove')),
+          ),
+        )
+      }
 
-      return h('div', { className: 'dshv-card' },
-        head(data.word, data.ipa, h(React.Fragment, null,
-          h('button', {
-            type: 'button', className: 'dshv-icon',
-            title: copied ? tr('card.copied') : tr('card.copy'),
-            'aria-label': copied ? tr('card.copied') : tr('card.copy'),
-            onClick: copy, onPointerDown: event => event.preventDefault(),
-          }, copied ? IconCheck : IconCopy),
-          typeof window.speechSynthesis === 'undefined' ? null : h('button', {
-            type: 'button', className: 'dshv-icon', title: speaking ? tr('card.stop') : tr('card.speak'),
-            'aria-label': speaking ? tr('card.stop') : tr('card.speak'),
-            onClick: toggleSpeech, onPointerDown: event => event.preventDefault(),
-          }, speaking ? IconStop : IconSpeaker),
-        )),
-        data.pos ? h('div', { className: 'dshv-pos' }, data.pos) : null,
-        h('div', { className: 'dshv-meaning' }, data.meaning),
-        data.zh ? h('div', { className: 'dshv-zh' }, data.zh) : null,
-        data.example ? h('div', { className: 'dshv-example' }, `“${data.example}”`) : null,
-        data.note ? h('div', { className: 'dshv-note' }, data.note) : null,
-        data.saved && data.contextMatch === false
-          ? h('div', { className: 'dshv-saved' },
-            h('span', null, tr('card.savedEarlier')),
-            h('button', {
-              type: 'button', className: 'dshv-link',
-              onClick: lookupHere, onPointerDown: event => event.preventDefault(),
-            }, tr('card.checkHere')),
-          )
-          : null,
-        h('div', { className: 'dshv-foot' },
-          h('button', {
-            type: 'button', className: 'dshv-action', disabled: saved,
-            onClick: save, onPointerDown: event => event.preventDefault(),
-          }, saved ? tr('card.saved') : tr('card.save')),
-          h('button', {
-            type: 'button', className: 'dshv-link',
-            onClick: () => { openWordbook(); close() },
-            onPointerDown: event => event.preventDefault(),
-          }, tr('card.wordbook')),
+      const earlier = Boolean(result.saved) && result.contextMatch === false
+      return h('div', { className: 'dshv-icard', 'data-status': 'done' },
+        head,
+        h('div', { className: 'dshv-meaning' }, result.meaning),
+        result.zh ? h('div', { className: 'dshv-zh' }, result.zh) : null,
+        open && result.example ? h('div', { className: 'dshv-example' }, `“${result.example}”`) : null,
+        open && result.note ? h('div', { className: 'dshv-note' }, result.note) : null,
+        item.context ? h('div', { className: 'dshv-ictx', title: item.context }, item.context) : null,
+        earlier ? h('div', { className: 'dshv-saved' },
+          h('span', null, tr('inbox.savedEarlier')),
+          h('button', { type: 'button', className: 'dshv-link', onClick: onRefresh, onPointerDown: event => event.preventDefault() }, tr('card.checkHere')),
+        ) : null,
+        h('div', { className: 'dshv-isrc' }, sourceLine(item, tr)),
+        h('div', { className: 'dshv-iactions' },
+          h('button', { type: 'button', className: 'dshv-action', disabled: item.saved, onClick: onKeep, onPointerDown: event => event.preventDefault() }, item.saved ? tr('inbox.kept') : tr('inbox.keep')),
+          h('button', { type: 'button', className: 'dshv-icon', title: copied ? tr('inbox.copied') : tr('card.copy'), 'aria-label': copied ? tr('inbox.copied') : tr('card.copy'), onClick: onCopy, onPointerDown: event => event.preventDefault() }, copied ? IconCheck : IconCopy),
+          typeof window.speechSynthesis === 'undefined' ? null : h('button', { type: 'button', className: 'dshv-icon', title: speaking ? tr('card.stop') : tr('card.speak'), 'aria-label': speaking ? tr('card.stop') : tr('card.speak'), onClick: onSpeak, onPointerDown: event => event.preventDefault() }, speaking ? IconStop : IconSpeaker),
+          h('button', { type: 'button', className: 'dshv-link', onClick: () => setOpen(value => !value), onPointerDown: event => event.preventDefault() }, open ? tr('inbox.hide') : tr('inbox.details')),
+          h('button', { type: 'button', className: 'dshv-link', onClick: onRemove, onPointerDown: event => event.preventDefault() }, tr('inbox.remove')),
         ),
+      )
+    }
+
+    /** Daily summary: every occurrence, grouped by spelling, not merged by sense. */
+    function InboxSummary({ items, t, copied, onCopy }) {
+      const tr = key => lookupText(t, key)
+      const groups = new Map()
+      for (const item of items) {
+        if (item.status !== 'done' || item.result === undefined) continue
+        const key = item.word.toLowerCase()
+        const list = groups.get(key)
+        if (list === undefined) groups.set(key, [item])
+        else list.push(item)
+      }
+      const ordered = [...groups.entries()].sort((left, right) => right[1].length - left[1].length)
+      if (ordered.length === 0) return h('div', { className: 'dshv-empty' }, tr('inbox.summaryEmpty'))
+      return h('div', { className: 'dshv-summary' },
+        h('div', { className: 'dshv-summary-note' }, tr('inbox.summaryNote')),
+        h('div', { className: 'dshv-inbox-tools' },
+          h('button', { type: 'button', className: 'dshv-inbox-btn', onClick: onCopy }, copied ? tr('inbox.copied') : tr('inbox.copySummary')),
+        ),
+        ordered.map(([key, list]) => h('div', { className: 'dshv-summary-group', key },
+          h('div', { className: 'dshv-summary-word' },
+            h('span', null, list[0].word),
+            h('span', { className: 'dshv-summary-count' }, `${list.length} ${tr('inbox.occurrences')}`),
+          ),
+          list.map(item => h('div', { className: 'dshv-summary-occ', key: item.id },
+            h('div', { className: 'dshv-meaning' }, item.result.meaning),
+            item.result.zh ? h('div', { className: 'dshv-zh' }, item.result.zh) : null,
+            item.context ? h('div', { className: 'dshv-ictx', title: item.context }, item.context) : null,
+            h('div', { className: 'dshv-isrc' }, sourceLine(item, tr)),
+          )),
+        )),
+      )
+    }
+
+    function summaryText(items, tr) {
+      const groups = new Map()
+      for (const item of items) {
+        if (item.status !== 'done' || item.result === undefined) continue
+        const key = item.word.toLowerCase()
+        const list = groups.get(key)
+        if (list === undefined) groups.set(key, [item])
+        else list.push(item)
+      }
+      const ordered = [...groups.entries()].sort((left, right) => right[1].length - left[1].length)
+      const lines = [`# Gloss summary — ${new Date().toLocaleDateString()}`, '']
+      for (const [, list] of ordered) {
+        lines.push(`## ${list[0].word} (${list.length} ${tr('inbox.occurrences')})`, '')
+        for (const item of list) {
+          lines.push(`- ${item.result.meaning}`)
+          if (item.result.zh) lines.push(`  ${item.result.zh}`)
+          if (item.context) lines.push(`  ${tr('inbox.context')}: ${item.context}`)
+          const source = sourceLine(item, tr)
+          if (source !== '') lines.push(`  ${source}`)
+        }
+        lines.push('')
+      }
+      return lines.join('\n')
+    }
+
+    function itemCopyText(item) {
+      const result = item.result ?? {}
+      return [
+        [item.word, result.ipa].filter(Boolean).join(' '),
+        result.pos,
+        result.meaning,
+        result.zh,
+        result.example ? `“${result.example}”` : '',
+        result.note,
+        item.context ? `— ${item.context}` : '',
+      ].filter(Boolean).join('\n')
+    }
+
+    /** The right-sidebar inbox: one card per lookup, filled asynchronously. */
+    function Inbox(props) {
+      const tr = key => lookupText(props.t, key)
+      const items = useInbox()
+      const [view, setView] = React.useState('list')
+      const [speakingId, setSpeakingId] = React.useState('')
+      const [copiedId, setCopiedId] = React.useState('')
+      const [summaryCopied, setSummaryCopied] = React.useState(false)
+      const stop = React.useRef(null)
+      const timer = React.useRef(null)
+
+      React.useEffect(() => () => {
+        if (stop.current) stop.current()
+        if (timer.current) clearTimeout(timer.current)
+      }, [])
+
+      const today = items.filter(item => dayKey(item.createdAt) === dayKey(Date.now()))
+      const pending = items.filter(item => item.status === 'queued' || item.status === 'loading').length
+      const unique = new Set(today.map(item => item.word.toLowerCase())).size
+      const doneToday = today.filter(item => item.status === 'done' && item.result !== undefined)
+      const anyDone = items.some(item => item.status === 'done')
+
+      const clearTimer = () => { if (timer.current !== null) { clearTimeout(timer.current); timer.current = null } }
+      const markCopied = id => {
+        setCopiedId(id)
+        clearTimer()
+        timer.current = setTimeout(() => { timer.current = null; setCopiedId('') }, 1500)
+      }
+
+      const speakItem = item => {
+        if (speakingId === item.id) { if (stop.current) stop.current(); return }
+        if (stop.current) stop.current()
+        const result = item.result ?? {}
+        stop.current = speak([item.word, result.meaning, result.example].filter(Boolean).join('. '), () => {
+          setSpeakingId('')
+          stop.current = null
+        })
+        setSpeakingId(item.id)
+      }
+
+      const copyItem = async item => {
+        const ok = await copyText(itemCopyText(item))
+        if (ok) markCopied(item.id)
+      }
+
+      const keep = async item => {
+        if (item.result === undefined || item.saved) return
+        try {
+          await rpc('save', { ...item.result, word: item.word, context: item.context }, 15000)
+          inbox.update(item.id, { saved: true })
+          bus.bump()
+        } catch (error) {
+          showToast(error instanceof Error ? error.message : String(error))
+        }
+      }
+
+      const refresh = item => {
+        inbox.update(item.id, { status: 'queued', result: undefined, saved: false, error: '', interrupted: false, fresh: true })
+        enqueueLookup({ ...item, fresh: true })
+      }
+
+      const retry = item => {
+        inbox.update(item.id, { status: 'queued', error: '', interrupted: false, fresh: false })
+        enqueueLookup({ ...item, fresh: false })
+      }
+
+      const copySummary = async () => {
+        const ok = await copyText(summaryText(doneToday, tr))
+        if (!ok) return
+        setSummaryCopied(true)
+        clearTimer()
+        timer.current = setTimeout(() => { timer.current = null; setSummaryCopied(false) }, 1500)
+      }
+
+      const rows = []
+      let lastDay = ''
+      const todayKey = dayKey(Date.now())
+      const yesterdayKey = dayKey(Date.now() - 86400000)
+      for (const item of items) {
+        const key = dayKey(item.createdAt)
+        if (key !== lastDay) {
+          const label = key === todayKey ? tr('inbox.today') : (key === yesterdayKey ? tr('inbox.yesterday') : new Date(item.createdAt).toLocaleDateString())
+          rows.push(h('div', { className: 'dshv-inbox-day', key: `day-${key}` }, label))
+          lastDay = key
+        }
+        rows.push(h(InboxCard, {
+          key: item.id,
+          item,
+          t: tr,
+          speaking: speakingId === item.id,
+          copied: copiedId === item.id,
+          onSpeak: () => speakItem(item),
+          onCopy: () => copyItem(item),
+          onKeep: () => keep(item),
+          onRefresh: () => refresh(item),
+          onRemove: () => inbox.remove(item.id),
+          onRetry: () => retry(item),
+        }))
+      }
+
+      return h('div', { className: 'dshv-inbox' },
+        h('div', { className: 'dshv-inbox-head' },
+          h('div', null,
+            h('div', { className: 'dshv-inbox-title' }, tr('inbox.title')),
+            h('div', { className: 'dshv-inbox-meta' }, `${tr('inbox.today')} ${today.length} · ${unique} ${tr('inbox.unique')}${pending > 0 ? ` · ${pending} ${tr('inbox.pending')}` : ''}`),
+          ),
+          h('div', { className: 'dshv-inbox-tools' },
+            h('button', { type: 'button', className: 'dshv-inbox-btn', onClick: () => setView(value => value === 'list' ? 'summary' : 'list') }, view === 'list' ? tr('inbox.summary') : tr('inbox.back')),
+            h('button', { type: 'button', className: 'dshv-inbox-btn', disabled: !anyDone, onClick: () => inbox.clearDone() }, tr('inbox.clear')),
+            h('button', { type: 'button', className: 'dshv-inbox-btn', onClick: () => openWordbook() }, tr('inbox.glossary')),
+          ),
+        ),
+        view === 'summary'
+          ? h(InboxSummary, { items: doneToday, t: tr, copied: summaryCopied, onCopy: copySummary })
+          : (items.length === 0 ? h('div', { className: 'dshv-empty' }, tr('inbox.empty')) : rows),
       )
     }
 
@@ -491,7 +949,10 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dshv-wb' },
         h('div', { className: 'dshv-wb-head' },
           h('span', { className: 'dshv-wb-title' }, tr('wordbook.title')),
-          state.count > 0 ? h('span', { className: 'dshv-wb-count' }, `${state.count} ${tr('wordbook.saved')}`) : null,
+          h('div', { className: 'dshv-inbox-tools' },
+            state.count > 0 ? h('span', { className: 'dshv-wb-count' }, `${state.count} ${tr('wordbook.saved')}`) : null,
+            h('button', { type: 'button', className: 'dshv-inbox-btn', onClick: () => openInbox() }, tr('inbox.title')),
+          ),
         ),
         state.loading ? h('div', { className: 'dshv-empty' }, tr('card.loading')) : null,
         !state.loading && state.failed ? h('div', { className: 'dshv-empty' }, state.failed) : null,
@@ -535,11 +996,31 @@ window.__ModuleLoader__.load({
             clearTimeout(timer)
           }
         }
-        openWordbook = () => { ctx.sidebarRight.openTab(KIND) }
+        openWordbook = () => { try { ctx.sidebarRight.openTab(KIND) } catch (error) { console.error('gloss: open glossary failed', error) } }
+        openInbox = () => { try { ctx.sidebarRight.openTab(INBOX_KIND) } catch (error) { console.error('gloss: open inbox failed', error) } }
 
         ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
           name: 'conversation.chat.text-interaction', key: 'quote', priority: -1, locale: NS,
         }, Surface))
+
+        try {
+          ctx.effect(() => ctx.sidebarRightTabs.register({
+            id: INBOX_TYPE_ID,
+            kind: INBOX_KIND,
+            title: () => lookupText(t, 'inbox.title'),
+            guide: [{ id: 'inbox', order: 39, title: () => lookupText(t, 'inbox.title'), description: () => lookupText(t, 'inbox.description') }],
+          }), 'gloss: inbox tab type')
+
+          ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+            name: 'sidebar.right.pane.tab', key: INBOX_TYPE_ID, locale: NS,
+          }, Inbox))
+
+          ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+            name: 'sidebar.right.pane.tab.title', key: INBOX_TYPE_ID, locale: NS,
+          }, InboxTitle))
+        } catch (error) {
+          console.error('gloss: inbox tab registration failed', error)
+        }
 
         try {
           ctx.effect(() => ctx.sidebarRightTabs.register({

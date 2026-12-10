@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Select text in a chat for a short contextual gloss, hear it, and keep a local glossary.",
+  "description": "Select text in a chat for a short contextual gloss, read it in a side-panel inbox, and keep a local glossary.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

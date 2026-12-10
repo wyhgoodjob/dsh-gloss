@@ -4,10 +4,10 @@ Tested on DSH `0.2.2-rc.5`, Web GUI, with DeepSeek V4.1 Flash.
 
 ## Lookups are still a little slow
 
-**Status:** known, open. The card is usable, but it does not feel instant.
+**Status:** known, open. The lookup is usable, but it does not feel instant.
 
-A lookup makes one non-streaming model call. The card appears only after the
-whole JSON reply has arrived, so the wait is:
+A lookup makes one non-streaming model call. The inbox card fills in only after
+the whole JSON reply has arrived, so the wait is:
 
 1. route and model resolution,
 2. time to the first token,
@@ -37,8 +37,9 @@ Planned work:
 - [ ] Consider a two-phase reply: a short meaning call first, optional details
       second.
 
-Workarounds today: repeated lookups use the in-memory cache; saved words return
-immediately; the card stays open until you close it or make another selection.
+Workarounds today: the inbox is non-blocking, so you can keep reading while a
+card fills in; up to three lookups run at once and the rest queue. Repeated
+lookups use the in-memory cache, and saved words return immediately.
 
 ## Context is a window
 
@@ -52,8 +53,8 @@ mid-sentence, so it does not treat the passage as broken.
 
 The glossary key is the lowercased surface form. "chain" in two different
 contexts shares one entry. When the saved passage differs from the current one,
-the card says **Saved earlier** and offers **Look up here**; saving again updates
-the entry. There is no delete, edit, or search UI yet.
+the inbox card says **Saved earlier** and offers **Look up here**; keeping it
+again updates the entry. There is no delete, edit, or search UI yet.
 
 ## The Chinese line is automatic
 
@@ -91,6 +92,27 @@ includes the model, effort, passage length, timing, and the failure reason:
 
 Include that line when reporting an issue. It says whether the problem is
 context capture, model resolution, a provider error, or an unreadable reply.
+
+## The Inbox is browser-local
+
+Inbox entries live in the browser's `localStorage`, not in the glossary file.
+They do not sync between browsers or devices, and a full page reload marks any
+still-pending lookup as interrupted so it can be retried. `Clear done` removes
+completed cards; only **Keep** writes to the long-term JSON glossary.
+
+## The summary does not merge senses yet
+
+**Summary** groups the day's completed lookups by spelling and lists every
+occurrence with its context and source. It deliberately does not merge the same
+word across contexts: `ABC` can mean `ABC News` in one sentence and
+`American-born Chinese` in another. Sense clustering, with evidence contexts and
+a user-confirmed merge, is future work.
+
+## Lookups are capped at three at a time
+
+The inbox queue runs at most three model calls concurrently and leaves the rest
+queued. This keeps provider rate limits and cost predictable; a large batch of
+selections will drain in order rather than all at once.
 
 ## See also
 

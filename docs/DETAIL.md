@@ -6,7 +6,8 @@ Up to three lookups run at once and the rest queue, so you can select several
 words in one paragraph without waiting for each answer.
 
 Each inbox card shows the word, its contextual meaning, an optional Chinese
-line, the source passage, and its session and time. **Summary** groups the day's
+line, the source passage, and its session and time. Click the source line to
+open the session; archived or deleted sessions show a notice. **Summary** groups the day's
 finished lookups by spelling and lists every occurrence with its context, so the
 same word can be compared across sentences. **Keep** writes a card to the local
 glossary; **Clear done** tidies the inbox.
@@ -25,8 +26,9 @@ The long-term glossary lives at:
 ```
 
 The inbox is browser-local (`localStorage`) and is not synced across browsers.
-The first run imports a glossary from an earlier build when the new file does
-not exist. The glossary file is plain JSON so another tool can read it later.
+A fresh install starts with an empty glossary; the plugin does not ship or
+import a sample wordbook. The glossary file is plain JSON so another tool can
+read it later.
 
 No free dictionary API is used. Pronunciation depends on the voices installed in
 the browser; on a Linux browser without English voices the speaker button may

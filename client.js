@@ -56,6 +56,11 @@ window.__ModuleLoader__.load({
       'inbox.kept': 'Kept',
       'inbox.remove': 'Dismiss',
       'inbox.open': 'Open',
+      'inbox.openSession': 'Open session',
+      'inbox.noSession': 'No session recorded for this card.',
+      'inbox.archived': 'This session is archived. Unarchive it to open.',
+      'inbox.missing': 'This session is unavailable. It may have been deleted.',
+      'inbox.openFailed': 'Could not open this session.',
       'inbox.added': 'Added to Gloss Inbox',
       'inbox.already': 'Already in the inbox',
       'inbox.occurrences': 'occurrences',
@@ -112,6 +117,11 @@ window.__ModuleLoader__.load({
       'inbox.kept': '已收藏',
       'inbox.remove': '忽略',
       'inbox.open': '打开',
+      'inbox.openSession': '打开会话',
+      'inbox.noSession': '这张卡没有记录会话。',
+      'inbox.archived': '这个会话已归档，请先取消归档再打开。',
+      'inbox.missing': '会话不可用，可能已被删除。',
+      'inbox.openFailed': '无法打开这个会话。',
       'inbox.added': '已加入查词收件箱',
       'inbox.already': '收件箱里已有',
       'inbox.occurrences': '次出现',
@@ -201,6 +211,8 @@ window.__ModuleLoader__.load({
 .dshv-iskel.short{width:55%}
 .dshv-ictx{font:var(--dsw-font-xxs-12);line-height:1.45;color:var(--dsw-alias-label-secondary);margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .dshv-isrc{font:var(--dsw-font-xxs-12);line-height:1.4;color:var(--dsw-alias-label-secondary);margin-top:5px;opacity:.8;overflow-wrap:anywhere}
+.dshv-isrc-link{display:block;padding:0;border:none;background:transparent;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.dshv-isrc-link:hover{color:var(--dsw-alias-label-primary);opacity:1}
 .dshv-iactions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .dshv-iactions .dshv-icon{width:22px;height:22px}
 .dshv-summary{display:flex;flex-direction:column;gap:10px}
@@ -232,6 +244,7 @@ window.__ModuleLoader__.load({
     }
 
     let openInbox = () => {}
+    let openSource = () => {}
     let inboxToast = null
     let inboxToastTimer = null
 
@@ -638,12 +651,18 @@ window.__ModuleLoader__.load({
     }
 
     /** One card in the inbox: queued, loading, done, or failed. */
-    function InboxCard({ item, t, speaking, copied, onSpeak, onCopy, onKeep, onRefresh, onRemove, onRetry }) {
+    function InboxCard({ item, t, speaking, copied, onSpeak, onCopy, onKeep, onRefresh, onRemove, onRetry, onOpenSource }) {
       const tr = key => lookupText(t, key)
       const [open, setOpen] = React.useState(false)
       const result = item.result
       const status = item.status ?? 'queued'
       const done = status === 'done' && result !== undefined && result !== null
+      const sourceText = sourceLine(item, tr)
+      const source = sourceText === '' ? null : h('button', {
+        type: 'button', className: 'dshv-isrc dshv-isrc-link',
+        title: tr('inbox.openSession'), 'aria-label': tr('inbox.openSession'),
+        onClick: onOpenSource, onPointerDown: event => event.preventDefault(),
+      }, sourceText)
 
       const head = h('div', { className: 'dshv-ihead' },
         h('span', { className: 'dshv-istatus', 'data-s': status, 'aria-hidden': true }),
@@ -659,7 +678,8 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dshv-iskel' }),
           h('div', { className: 'dshv-iskel short' }),
           item.context ? h('div', { className: 'dshv-ictx', title: item.context }, item.context) : null,
-          h('div', { className: 'dshv-isrc' }, `${status === 'queued' ? tr('inbox.queued') : tr('inbox.loading')} · ${sourceLine(item, tr)}`),
+          h('div', { className: 'dshv-isrc' }, status === 'queued' ? tr('inbox.queued') : tr('inbox.loading')),
+          source,
           h('div', { className: 'dshv-iactions' },
             h('button', { type: 'button', className: 'dshv-link', onClick: onRemove, onPointerDown: event => event.preventDefault() }, tr('inbox.remove')),
           ),
@@ -671,7 +691,7 @@ window.__ModuleLoader__.load({
           head,
           h('div', { className: 'dshv-error' }, item.interrupted ? tr('inbox.interrupted') : (item.error || tr('inbox.failed'))),
           item.context ? h('div', { className: 'dshv-ictx', title: item.context }, item.context) : null,
-          h('div', { className: 'dshv-isrc' }, sourceLine(item, tr)),
+          source,
           h('div', { className: 'dshv-iactions' },
             h('button', { type: 'button', className: 'dshv-action', onClick: onRetry, onPointerDown: event => event.preventDefault() }, tr('inbox.retry')),
             h('button', { type: 'button', className: 'dshv-link', onClick: onRemove, onPointerDown: event => event.preventDefault() }, tr('inbox.remove')),
@@ -691,7 +711,7 @@ window.__ModuleLoader__.load({
           h('span', null, tr('inbox.savedEarlier')),
           h('button', { type: 'button', className: 'dshv-link', onClick: onRefresh, onPointerDown: event => event.preventDefault() }, tr('card.checkHere')),
         ) : null,
-        h('div', { className: 'dshv-isrc' }, sourceLine(item, tr)),
+        source,
         h('div', { className: 'dshv-iactions' },
           h('button', { type: 'button', className: 'dshv-action', disabled: item.saved, onClick: onKeep, onPointerDown: event => event.preventDefault() }, item.saved ? tr('inbox.kept') : tr('inbox.keep')),
           h('button', { type: 'button', className: 'dshv-icon', title: copied ? tr('inbox.copied') : tr('card.copy'), 'aria-label': copied ? tr('inbox.copied') : tr('card.copy'), onClick: onCopy, onPointerDown: event => event.preventDefault() }, copied ? IconCheck : IconCopy),
@@ -703,7 +723,7 @@ window.__ModuleLoader__.load({
     }
 
     /** Daily summary: every occurrence, grouped by spelling, not merged by sense. */
-    function InboxSummary({ items, t, copied, onCopy }) {
+    function InboxSummary({ items, t, copied, onCopy, onOpenSource }) {
       const tr = key => lookupText(t, key)
       const groups = new Map()
       for (const item of items) {
@@ -729,7 +749,14 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dshv-meaning' }, item.result.meaning),
             item.result.zh ? h('div', { className: 'dshv-zh' }, item.result.zh) : null,
             item.context ? h('div', { className: 'dshv-ictx', title: item.context }, item.context) : null,
-            h('div', { className: 'dshv-isrc' }, sourceLine(item, tr)),
+            (() => {
+              const sourceText = sourceLine(item, tr)
+              return sourceText === '' ? null : h('button', {
+                type: 'button', className: 'dshv-isrc dshv-isrc-link',
+                title: tr('inbox.openSession'), 'aria-label': tr('inbox.openSession'),
+                onClick: () => onOpenSource(item), onPointerDown: event => event.preventDefault(),
+              }, sourceText)
+            })(),
           )),
         )),
       )
@@ -870,6 +897,7 @@ window.__ModuleLoader__.load({
           onRefresh: () => refresh(item),
           onRemove: () => inbox.remove(item.id),
           onRetry: () => retry(item),
+          onOpenSource: () => openSource(item),
         }))
       }
 
@@ -886,7 +914,7 @@ window.__ModuleLoader__.load({
           ),
         ),
         view === 'summary'
-          ? h(InboxSummary, { items: doneToday, t: tr, copied: summaryCopied, onCopy: copySummary })
+          ? h(InboxSummary, { items: doneToday, t: tr, copied: summaryCopied, onCopy: copySummary, onOpenSource: openSource })
           : (items.length === 0 ? h('div', { className: 'dshv-empty' }, tr('inbox.empty')) : rows),
       )
     }
@@ -963,7 +991,7 @@ window.__ModuleLoader__.load({
 
     return {
       name: 'gloss',
-      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'uiWorkspace', 'workspaces', 'sessions'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, dicts), 'gloss: locale')
         ctx.effect(() => {
@@ -998,6 +1026,24 @@ window.__ModuleLoader__.load({
         }
         openWordbook = () => { try { ctx.sidebarRight.openTab(KIND) } catch (error) { console.error('gloss: open glossary failed', error) } }
         openInbox = () => { try { ctx.sidebarRight.openTab(INBOX_KIND) } catch (error) { console.error('gloss: open inbox failed', error) } }
+        openSource = item => {
+          const sessionId = String(item?.sessionId ?? '')
+          if (sessionId === '') { showToast(t('inbox.noSession')); return }
+          try {
+            const archived = ctx.workspaces?.list?.getSnapshot?.().archivedSessionIds ?? []
+            if (archived.includes(sessionId)) { showToast(t('inbox.archived')); return }
+            const byId = ctx.sessions?.list?.getSnapshot?.().byId ?? {}
+            if (byId[sessionId] === undefined) { showToast(t('inbox.missing')); return }
+            if (ctx.uiWorkspace === undefined || typeof ctx.uiWorkspace.openSession !== 'function') {
+              showToast(t('inbox.openFailed'))
+              return
+            }
+            ctx.uiWorkspace.openSession(sessionId)
+          } catch (error) {
+            console.error('gloss: open source failed', error)
+            showToast(t('inbox.openFailed'))
+          }
+        }
 
         ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
           name: 'conversation.chat.text-interaction', key: 'quote', priority: -1, locale: NS,

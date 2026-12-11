@@ -13,10 +13,6 @@ export const inject = ['llm', 'agentDefaultModel', 'connection']
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DATA_DIR = join(HOME, 'gloss')
-const LEGACY_FILES = [
-  join(HOME, 'word-lookup', 'wordbook.json'),
-  join(HOME, 'english-lookup', 'wordbook.json'),
-]
 const DATA_FILE = join(DATA_DIR, 'glossary.json')
 const ROUTE = '/api/gloss'
 const MAX_LIST = 300
@@ -85,20 +81,10 @@ async function readStoreFile(file) {
   }
 }
 
-/** Load the wordbook once, importing the development build's file when needed. */
+/** Load the wordbook once. A fresh install starts empty. */
 async function load() {
   if (store !== undefined) return store
-  let raw = await readStoreFile(DATA_FILE)
-  let migrated = false
-  if (raw === null) {
-    for (const legacy of LEGACY_FILES) {
-      raw = await readStoreFile(legacy)
-      if (raw !== null) {
-        migrated = true
-        break
-      }
-    }
-  }
+  const raw = await readStoreFile(DATA_FILE)
   if (raw === null) {
     store = { version: 1, entries: {} }
     return store
@@ -114,7 +100,6 @@ async function load() {
   } catch {
     store = { version: 1, entries: {} }
   }
-  if (migrated) await persist()
   return store
 }
 

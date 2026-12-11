@@ -32,9 +32,10 @@ full dictionary entry. That is what this plugin adds to the conversation.
   keep the wait short. For a technical or abstract sense it may add a short
   Chinese explanation; for a simple word it stays English only.
 - **Inbox** collects every lookup, newest first. A card fills in when the model
-  answers; queued, loading, and failed states stay visible. **Summary** groups
-  the day's finished lookups by spelling and lists every occurrence with its
-  context and source. It does not merge senses yet.
+  answers; queued, loading, and failed states stay visible. The source line
+  opens its session; archived or deleted sessions show a notice. **Summary**
+  groups the day's finished lookups by spelling and lists every occurrence with
+  its context and source. It does not merge senses yet.
 - **Keep** writes a card to the long-term JSON glossary. A short passage around
   the selection is sent to your configured model provider; nothing else leaves
   the machine.
@@ -102,9 +103,9 @@ The Inbox is browser-local (`localStorage`) and is not synced between browsers.
 It keeps recent lookups for the daily summary; **Clear done** removes completed
 cards. Only **Keep** writes to the glossary file.
 
-The first run imports a glossary from an earlier build when the new file does
-not exist. Set `DSH_HOME` to move the DSH home; the glossary follows it. The
-stored fields may change between versions.
+A fresh install starts with an empty glossary; the plugin does not ship or
+import a sample wordbook. Set `DSH_HOME` to move the DSH home; the glossary
+follows it. The stored fields may change between versions.
 
 ## How it works
 

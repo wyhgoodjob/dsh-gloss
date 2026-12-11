@@ -114,6 +114,14 @@ The inbox queue runs at most three model calls concurrently and leaves the rest
 queued. This keeps provider rate limits and cost predictable; a large batch of
 selections will drain in order rather than all at once.
 
+## Source opens the session, not the exact turn
+
+The source line on an inbox card opens the session and shows the archived or
+missing state when it cannot. The card also records the turn number, but DSH
+does not expose a public turn-anchor hook to client plugins, so the exact turn
+is not scrolled into view; the session's restored scroll position decides where
+it lands.
+
 ## See also
 
 [ROADMAP.md](ROADMAP.md) describes the direction behind these limitations: the

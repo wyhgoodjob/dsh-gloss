@@ -61,6 +61,7 @@ window.__ModuleLoader__.load({
       'inbox.archived': 'This session is archived. Unarchive it to open.',
       'inbox.missing': 'This session is unavailable. It may have been deleted.',
       'inbox.openFailed': 'Could not open this session.',
+      'inbox.sourceNotLoaded': 'Opened the session, but the source message is not loaded.',
       'inbox.added': 'Added to Gloss Inbox',
       'inbox.already': 'Already in the inbox',
       'inbox.occurrences': 'occurrences',
@@ -122,6 +123,7 @@ window.__ModuleLoader__.load({
       'inbox.archived': '这个会话已归档，请先取消归档再打开。',
       'inbox.missing': '会话不可用，可能已被删除。',
       'inbox.openFailed': '无法打开这个会话。',
+      'inbox.sourceNotLoaded': '已打开会话，但来源消息还没有加载。',
       'inbox.added': '已加入查词收件箱',
       'inbox.already': '收件箱里已有',
       'inbox.occurrences': '次出现',
@@ -213,8 +215,8 @@ window.__ModuleLoader__.load({
 .dshv-isrc{font:var(--dsw-font-xxs-12);line-height:1.4;color:var(--dsw-alias-label-secondary);margin-top:5px;opacity:.8;overflow-wrap:anywhere}
 .dshv-isrc-link{display:block;padding:0;border:none;background:transparent;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .dshv-isrc-link:hover{color:var(--dsw-alias-label-primary);opacity:1}
-.dshv-source-flash{animation:dshv-source-flash 2.4s ease-out;outline:2px solid transparent;outline-offset:3px;border-radius:8px}
-@keyframes dshv-source-flash{0%{background-color:rgba(107,158,255,.16);outline-color:rgba(107,158,255,.9);box-shadow:0 0 0 1px rgba(107,158,255,.3),0 0 24px rgba(107,158,255,.18)}60%{background-color:rgba(107,158,255,.09);outline-color:rgba(107,158,255,.45);box-shadow:0 0 0 1px rgba(107,158,255,.12)}100%{background-color:transparent;outline-color:transparent;box-shadow:none}}
+.dshv-source-flash{animation:dshv-source-flash 3s ease-out;outline:2px solid transparent;outline-offset:3px;border-radius:8px}
+@keyframes dshv-source-flash{0%{background-color:rgba(107,158,255,.24);outline-color:rgba(107,158,255,.95);box-shadow:0 0 0 2px rgba(107,158,255,.45),0 0 30px rgba(107,158,255,.28)}55%{background-color:rgba(107,158,255,.13);outline-color:rgba(107,158,255,.55);box-shadow:0 0 0 2px rgba(107,158,255,.22),0 0 22px rgba(107,158,255,.16)}100%{background-color:transparent;outline-color:transparent;box-shadow:none}}
 .dshv-iactions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .dshv-iactions .dshv-icon{width:22px;height:22px}
 .dshv-summary{display:flex;flex-direction:column;gap:10px}
@@ -667,11 +669,12 @@ window.__ModuleLoader__.load({
      * The chat DOM exposes data-chat-node-key and data-chat-turn; the node key
      * is more precise, so try it first and fall back to the turn container.
      */
-    function flashSource(source) {
+    function flashSource(source, onMissing) {
       if (typeof document === 'undefined' || source === undefined || source === null) return
       const nodeKey = source.nodeKey === undefined || source.nodeKey === null ? '' : String(source.nodeKey)
       const turn = source.turn === undefined || source.turn === null || source.turn === '' ? '' : String(source.turn)
       if (nodeKey === '' && turn === '') return
+      console.debug('gloss: flash source', { nodeKey, turn })
       const token = ++sourceFlashToken
       const started = Date.now()
       if (sourceFlashTimer !== null) { clearTimeout(sourceFlashTimer); sourceFlashTimer = null }
@@ -695,34 +698,34 @@ window.__ModuleLoader__.load({
           }
           if (Date.now() - started < 4000) { setTimeout(attempt, 100); return }
           console.debug('gloss: source node not found', { nodeKey, turn })
+          if (onMissing) onMissing()
           return
         }
-        target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        console.debug('gloss: source target', { nodeKey, turn, tag: target.tagName })
+        target.scrollIntoView({ block: 'center', behavior: 'auto' })
         if (sourceFlashElement !== null && sourceFlashElement !== target) sourceFlashElement.classList.remove('dshv-source-flash')
         if (sourceFlashTimer !== null) clearTimeout(sourceFlashTimer)
         sourceFlashElement = target
         target.classList.remove('dshv-source-flash')
+        void target.offsetWidth
+        target.classList.add('dshv-source-flash')
         if (typeof target.animate === 'function') {
           try {
             sourceFlashAnimation = target.animate([
-              { backgroundColor: 'rgba(107,158,255,.16)', boxShadow: '0 0 0 2px rgba(107,158,255,.9), 0 0 24px rgba(107,158,255,.18)' },
-              { backgroundColor: 'rgba(107,158,255,.09)', boxShadow: '0 0 0 2px rgba(107,158,255,.45), 0 0 18px rgba(107,158,255,.12)' },
+              { backgroundColor: 'rgba(107,158,255,.24)', boxShadow: '0 0 0 2px rgba(107,158,255,.95), 0 0 30px rgba(107,158,255,.28)' },
+              { backgroundColor: 'rgba(107,158,255,.13)', boxShadow: '0 0 0 2px rgba(107,158,255,.55), 0 0 22px rgba(107,158,255,.16)' },
               { backgroundColor: 'transparent', boxShadow: '0 0 0 0 rgba(107,158,255,0)' },
-            ], { duration: 2400, easing: 'ease-out' })
+            ], { duration: 3000, easing: 'ease-out' })
           } catch {
             sourceFlashAnimation = null
           }
-        }
-        if (sourceFlashAnimation === null) {
-          void target.offsetWidth
-          target.classList.add('dshv-source-flash')
         }
         sourceFlashTimer = setTimeout(() => {
           if (sourceFlashAnimation !== null) { sourceFlashAnimation.cancel(); sourceFlashAnimation = null }
           target.classList.remove('dshv-source-flash')
           if (sourceFlashElement === target) sourceFlashElement = null
           sourceFlashTimer = null
-        }, 2600)
+        }, 3200)
       }
       attempt()
     }
@@ -1121,7 +1124,7 @@ window.__ModuleLoader__.load({
             showToast(t('inbox.openFailed'))
             return
           }
-          try { flashSource(item.source) } catch (error) { console.debug('gloss: source flash failed', error) }
+          try { flashSource(item.source, () => showToast(t('inbox.sourceNotLoaded'))) } catch (error) { console.debug('gloss: source flash failed', error) }
         }
 
         ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({
@@ -1152,7 +1155,6 @@ window.__ModuleLoader__.load({
             id: TYPE_ID,
             kind: KIND,
             title: () => lookupText(t, 'wordbook.title'),
-            guide: [{ id: 'wordbook', order: 40, title: () => lookupText(t, 'wordbook.title'), description: () => lookupText(t, 'wordbook.description') }],
           }), 'gloss: wordbook tab type')
 
           ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
@@ -1161,6 +1163,25 @@ window.__ModuleLoader__.load({
         } catch (error) {
           console.error('gloss: wordbook tab registration failed', error)
         }
+
+        // One-time cleanup: an empty glossary tab restored from an old layout
+        // is just an empty block. Close it once; the tab stays available from
+        // the Inbox header after that.
+        setTimeout(() => {
+          try {
+            const key = 'dsh-gloss:empty-glossary-closed:v1'
+            if (localStorage.getItem(key) === '1') return
+            const active = ctx.sidebarRight.active()
+            if (active === undefined || active.kind !== KIND) return
+            rpc('list', {}, 5000).then(value => {
+              if ((value.count ?? 0) !== 0) return
+              localStorage.setItem(key, '1')
+              ctx.sidebarRight.close(active.id)
+            }).catch(() => {})
+          } catch (error) {
+            console.debug('gloss: close empty glossary failed', error)
+          }
+        }, 900)
       },
     }
   },

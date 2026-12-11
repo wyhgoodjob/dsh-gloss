@@ -213,6 +213,8 @@ window.__ModuleLoader__.load({
 .dshv-isrc{font:var(--dsw-font-xxs-12);line-height:1.4;color:var(--dsw-alias-label-secondary);margin-top:5px;opacity:.8;overflow-wrap:anywhere}
 .dshv-isrc-link{display:block;padding:0;border:none;background:transparent;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .dshv-isrc-link:hover{color:var(--dsw-alias-label-primary);opacity:1}
+.dshv-source-flash{animation:dshv-source-flash 2.4s ease-out;outline:2px solid transparent;outline-offset:3px;border-radius:8px}
+@keyframes dshv-source-flash{0%{background-color:rgba(107,158,255,.16);outline-color:rgba(107,158,255,.9);box-shadow:0 0 0 1px rgba(107,158,255,.3),0 0 24px rgba(107,158,255,.18)}60%{background-color:rgba(107,158,255,.09);outline-color:rgba(107,158,255,.45);box-shadow:0 0 0 1px rgba(107,158,255,.12)}100%{background-color:transparent;outline-color:transparent;box-shadow:none}}
 .dshv-iactions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .dshv-iactions .dshv-icon{width:22px;height:22px}
 .dshv-summary{display:flex;flex-direction:column;gap:10px}
@@ -245,6 +247,10 @@ window.__ModuleLoader__.load({
 
     let openInbox = () => {}
     let openSource = () => {}
+    let sourceFlashTimer = null
+    let sourceFlashElement = null
+    let sourceFlashAnimation = null
+    let sourceFlashToken = 0
     let inboxToast = null
     let inboxToastTimer = null
 
@@ -650,6 +656,77 @@ window.__ModuleLoader__.load({
       return parts.join(' · ')
     }
 
+    /** Escape a value used inside an attribute selector. */
+    function selectorValue(value) {
+      if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(String(value))
+      return String(value).replace(/["\\]/gu, '\\$&')
+    }
+
+    /**
+     * Scroll to the source node after opening its session, then flash it.
+     * The chat DOM exposes data-chat-node-key and data-chat-turn; the node key
+     * is more precise, so try it first and fall back to the turn container.
+     */
+    function flashSource(source) {
+      if (typeof document === 'undefined' || source === undefined || source === null) return
+      const nodeKey = source.nodeKey === undefined || source.nodeKey === null ? '' : String(source.nodeKey)
+      const turn = source.turn === undefined || source.turn === null || source.turn === '' ? '' : String(source.turn)
+      if (nodeKey === '' && turn === '') return
+      const token = ++sourceFlashToken
+      const started = Date.now()
+      if (sourceFlashTimer !== null) { clearTimeout(sourceFlashTimer); sourceFlashTimer = null }
+      if (sourceFlashAnimation !== null) { sourceFlashAnimation.cancel(); sourceFlashAnimation = null }
+      if (sourceFlashElement !== null) { sourceFlashElement.classList.remove('dshv-source-flash'); sourceFlashElement = null }
+      const nodeSelector = nodeKey === '' ? '' : `[data-chat-node-key="${selectorValue(nodeKey)}"]`
+      const turnSelector = turn === '' ? '' : `[data-chat-turn="${selectorValue(turn)}"]`
+      let useTurn = nodeSelector === ''
+      const visible = element => (typeof HTMLElement === 'undefined' || element instanceof HTMLElement) && element.getClientRects().length > 0
+      const attempt = () => {
+        if (token !== sourceFlashToken) return
+        const selector = useTurn ? turnSelector : nodeSelector
+        const target = selector === ''
+          ? undefined
+          : [...document.querySelectorAll(selector)].find(visible)
+        if (target === undefined) {
+          if (!useTurn && turnSelector !== '' && Date.now() - started > 1200) {
+            useTurn = true
+            setTimeout(attempt, 50)
+            return
+          }
+          if (Date.now() - started < 4000) { setTimeout(attempt, 100); return }
+          console.debug('gloss: source node not found', { nodeKey, turn })
+          return
+        }
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        if (sourceFlashElement !== null && sourceFlashElement !== target) sourceFlashElement.classList.remove('dshv-source-flash')
+        if (sourceFlashTimer !== null) clearTimeout(sourceFlashTimer)
+        sourceFlashElement = target
+        target.classList.remove('dshv-source-flash')
+        if (typeof target.animate === 'function') {
+          try {
+            sourceFlashAnimation = target.animate([
+              { backgroundColor: 'rgba(107,158,255,.16)', boxShadow: '0 0 0 2px rgba(107,158,255,.9), 0 0 24px rgba(107,158,255,.18)' },
+              { backgroundColor: 'rgba(107,158,255,.09)', boxShadow: '0 0 0 2px rgba(107,158,255,.45), 0 0 18px rgba(107,158,255,.12)' },
+              { backgroundColor: 'transparent', boxShadow: '0 0 0 0 rgba(107,158,255,0)' },
+            ], { duration: 2400, easing: 'ease-out' })
+          } catch {
+            sourceFlashAnimation = null
+          }
+        }
+        if (sourceFlashAnimation === null) {
+          void target.offsetWidth
+          target.classList.add('dshv-source-flash')
+        }
+        sourceFlashTimer = setTimeout(() => {
+          if (sourceFlashAnimation !== null) { sourceFlashAnimation.cancel(); sourceFlashAnimation = null }
+          target.classList.remove('dshv-source-flash')
+          if (sourceFlashElement === target) sourceFlashElement = null
+          sourceFlashTimer = null
+        }, 2600)
+      }
+      attempt()
+    }
+
     /** One card in the inbox: queued, loading, done, or failed. */
     function InboxCard({ item, t, speaking, copied, onSpeak, onCopy, onKeep, onRefresh, onRemove, onRetry, onOpenSource }) {
       const tr = key => lookupText(t, key)
@@ -1042,7 +1119,9 @@ window.__ModuleLoader__.load({
           } catch (error) {
             console.error('gloss: open source failed', error)
             showToast(t('inbox.openFailed'))
+            return
           }
+          try { flashSource(item.source) } catch (error) { console.debug('gloss: source flash failed', error) }
         }
 
         ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({

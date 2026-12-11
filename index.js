@@ -22,6 +22,7 @@ const ROUTE = '/api/gloss'
 const MAX_LIST = 300
 const MAX_WORD = 160
 const MAX_CONTEXT = 1200
+const EFFORT_ORDER = ['off', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 const SYSTEM = 'You explain the exact meaning of a word or phrase as it is used in a passage. The reader is a Chinese learner of English. Reply with JSON only.'
 const INSTRUCTIONS = [
@@ -34,6 +35,7 @@ const INSTRUCTIONS = [
   'The passage is a window around the selection; it may start or end mid-sentence. Treat it as context, not as a broken document.',
   'Add a short Chinese explanation in "zh" only when English alone may not make the sense clear to a Chinese learner: technical terms, abstract ideas, idioms, or an unusual sense. Write one Chinese sentence that explains the sense, not a word-for-word translation. Omit "zh" for simple concrete words. Keep "zh" under 60 Chinese characters.',
   'If the passage does not determine the sense, give the most likely sense and say in "note" that the passage does not settle it. Never refuse to define the word. Keep "note" under 20 words.',
+  'Return exactly one JSON object with exactly these keys. Do not wrap it in another object or a Markdown fence. Use one string for "meaning"; do not return an array.',
   'Reply with JSON only:',
   '{"ipa":"...","pos":"...","meaning":"...","example":"...","note":"...","zh":"..."}',
 ].join('\n')
@@ -150,18 +152,88 @@ function objectAt(source, start) {
   return null
 }
 
+/** Read a human-readable string from a model field. */
+function fieldText(value) {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.map(item => fieldText(item)).filter(item => item !== '').join('; ')
+  if (value !== null && typeof value === 'object') {
+    for (const key of ['en', 'english', 'text', 'value', 'zh', 'cn', 'chinese', 'translation']) {
+      if (typeof value[key] === 'string' && value[key].trim() !== '') return value[key]
+    }
+  }
+  return ''
+}
+
+/** The meaning field, under any of the names a model may use. */
+function cardMeaning(card) {
+  for (const key of ['meaning', 'definition', 'gloss', 'explanation', 'translation', 'sense', 'text']) {
+    const value = text(fieldText(card[key]), 300)
+    if (value !== '') return value
+  }
+  return ''
+}
+
+/** Find the object that actually carries a meaning, even inside a wrapper. */
+function findCard(value, depth = 0) {
+  if (depth > 6 || value === null || typeof value !== 'object') return null
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findCard(item, depth + 1)
+      if (found !== null) return found
+    }
+    return null
+  }
+  if (cardMeaning(value) !== '') return value
+  for (const key of Object.keys(value)) {
+    const found = findCard(value[key], depth + 1)
+    if (found !== null) return found
+  }
+  return null
+}
+
 /** Take the first complete JSON object out of a model reply. */
 function parseReply(raw) {
   const source = String(raw).replace(/```(?:json)?/giu, '')
+  let fallback = null
   for (let start = source.indexOf('{'); start !== -1; start = source.indexOf('{', start + 1)) {
     const candidate = objectAt(source, start)
     if (candidate === null) continue
     try {
       const parsed = JSON.parse(candidate)
-      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const card = findCard(parsed)
+        if (card !== null) return card
+        if (fallback === null) fallback = parsed
+      }
     } catch {}
   }
-  return {}
+  return fallback ?? {}
+}
+
+/** Recover one quoted field from JSON that is almost, but not quite, valid. */
+function quotedField(raw, key) {
+  const pattern = new RegExp(`"${key}"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"`, 'u')
+  const match = String(raw).match(pattern)
+  if (match === null) return ''
+  try { return JSON.parse(`"${match[1]}"`) } catch { return match[1] }
+}
+
+/** Last-resort readable text from a broken reply. */
+function readableFallback(raw) {
+  const source = String(raw).replace(/```(?:json)?/giu, '').trim()
+  if (source === '') return ''
+  if (!/^[[{]/u.test(source)) return text(source, 300)
+  for (const key of ['meaning', 'definition', 'gloss', 'explanation']) {
+    const value = quotedField(source, key)
+    if (value !== '') return text(value, 300)
+  }
+  const values = [...source.matchAll(/"((?:\\.|[^"\\])*)"/gu)]
+    .map(match => {
+      try { return JSON.parse(`"${match[1]}"`) } catch { return match[1] }
+    })
+    .filter(value => typeof value === 'string' && value.trim() !== '')
+    .sort((left, right) => right.length - left.length)
+  return text(values[0] ?? '', 300)
 }
 
 /** Ask the default model for one contextual explanation. */
@@ -181,10 +253,16 @@ async function explain(ctx, word, context, sessionId, signal) {
     prepared = await ctx.llm.prepareCall({
       provider,
       model,
-      maxTokens: 600,
+      maxTokens: 1200,
     }, signal, (controls, info) => {
-      const first = info.reasoning?.efforts?.[0]
-      return first === undefined ? controls : { ...controls, reasoningEffort: first.id }
+      const efforts = Array.isArray(info.reasoning?.efforts) ? info.reasoning.efforts : []
+      if (efforts.length === 0) return controls
+      const ranked = [...efforts].sort((left, right) => {
+        const leftIndex = EFFORT_ORDER.indexOf(String(left.id).toLowerCase())
+        const rightIndex = EFFORT_ORDER.indexOf(String(right.id).toLowerCase())
+        return (leftIndex < 0 ? 99 : leftIndex) - (rightIndex < 0 ? 99 : rightIndex)
+      })
+      return { ...controls, reasoningEffort: ranked[0].id }
     })
   } catch (error) {
     console.debug(`[gloss] ${JSON.stringify(word)} model=${model} prepare failed=${error instanceof Error ? error.message : String(error)} after=${Date.now() - started}ms`)
@@ -215,6 +293,14 @@ async function explain(ctx, word, context, sessionId, signal) {
         usage = chunk.usage
         continue
       }
+      if (chunk.type === 'block-end') {
+        const block = chunk.block
+        if (block !== undefined && block !== null && block.type === 'text' && typeof block.text === 'string' && block.text !== '') {
+          if (reply === '') reply = block.text
+          else if (!reply.includes(block.text)) reply += block.text
+        }
+        continue
+      }
       if (chunk.type === 'finish') {
         if (chunk.reason.kind === 'error') {
           throw new Error(chunk.reason.failure?.message ?? 'The model failed to answer.')
@@ -228,21 +314,19 @@ async function explain(ctx, word, context, sessionId, signal) {
   }
 
   const parsed = parseReply(reply)
-  const plain = reply.replace(/```(?:json)?/giu, '').trim()
-  const fallback = /^[[{]/u.test(plain) ? '' : text(plain, 300)
-  const meaning = text(parsed.meaning, 300) || fallback
+  const meaning = cardMeaning(parsed) || readableFallback(reply)
   if (meaning === '') {
-    console.debug(`[gloss] ${JSON.stringify(word)} model=${model} effort=${reasoningEffort ?? 'default'} passage=${context.length} failed=unreadable reply=${reply.length}chars`)
-    throw new Error("The model's answer could not be read. Try again.")
+    console.debug(`[gloss] ${JSON.stringify(word)} model=${model} effort=${reasoningEffort ?? 'default'} passage=${context.length} failed=unreadable reply=${reply.length}chars keys=${Object.keys(parsed).join(',')} preview=${JSON.stringify(reply.slice(0, 160))}`)
+    throw new Error(`The model's answer could not be read. Try again. [${model} · ${reasoningEffort ?? 'default'} · ${reply.length}]`)
   }
   console.debug(`[gloss] ${JSON.stringify(word)} model=${model} resolve=${preparedAt - started}ms effort=${reasoningEffort ?? 'default'} passage=${context.length} ttft=${firstTextAt === 0 ? '-' : `${firstTextAt - preparedAt}ms`} total=${Date.now() - started}ms tokens=${usage === undefined ? '?' : `${usage.inputTokens}/${usage.outputTokens}`}`)
   return {
-    ipa: optional(parsed.ipa, 80),
-    pos: optional(parsed.pos, 40),
+    ipa: optional(fieldText(parsed.ipa), 80),
+    pos: optional(fieldText(parsed.pos), 40),
     meaning,
-    example: optional(parsed.example, 300),
-    note: optional(parsed.note, 160),
-    zh: optional(parsed.zh, 160),
+    example: optional(fieldText(parsed.example), 300),
+    note: optional(fieldText(parsed.note), 160),
+    zh: optional(fieldText(parsed.zh), 160),
   }
 }
 

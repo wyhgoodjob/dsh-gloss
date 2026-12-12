@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KIND = 'gloss-glossary'
     const INBOX_TYPE_ID = 'dsh-gloss/inbox'
     const INBOX_KIND = 'gloss-inbox'
-    const CLIENT_BUILD = '2026-12-12-clear-confirm'
+    const CLIENT_BUILD = '2026-12-12-annotation-library'
     const CHANNEL = '/api/gloss'
     const MAX_CONTEXT = 1200
     const CONTEXT_BEFORE = 400
@@ -99,20 +99,20 @@ window.__ModuleLoader__.load({
       'card.close': '关闭',
       'card.wordbook': '生词本',
       'card.nothing': '没有选中文字。',
-      'wordbook.title': '生词本',
-      'wordbook.description': '阅读时保存的词。',
-      'wordbook.empty': '还没有词。在对话里选中文字并保存。',
-      'wordbook.saved': '已保存',
-      'inbox.title': '查词收件箱',
-      'inbox.description': '阅读时查过的词，先放在这里，不挡阅读。',
+      'wordbook.title': '注解库',
+      'wordbook.description': '阅读时收藏的上下文注解。',
+      'wordbook.empty': '还没有注解。在对话里选中文字，点“收藏”保存。',
+      'wordbook.saved': '个注解',
+      'inbox.title': '划词注解',
+      'inbox.description': '选中的词和短语的上下文注解，按时间排列。',
       'inbox.today': '今天',
-      'inbox.unique': '个不同词',
+      'inbox.unique': '个不同词条',
       'inbox.pending': '个查询中',
       'inbox.summary': '汇总',
       'inbox.back': '返回',
       'inbox.clear': '清空已完成卡片',
-      'inbox.clearConfirm': '清空 {count} 张已完成的收件箱卡片？只清收件箱，生词本里收藏的词不会删除。',
-      'inbox.empty': '还没有查词。选中一个词，点“解释”。',
+      'inbox.clearConfirm': '清空 {count} 张已完成的划词注解卡片？只清划词注解，注解库里的词不会删除。',
+      'inbox.empty': '还没有划词注解。选中文字，点“解释”。',
       'inbox.queued': '排队中',
       'inbox.loading': '查询中…',
       'inbox.failed': '查询失败。',
@@ -129,15 +129,15 @@ window.__ModuleLoader__.load({
       'inbox.openFailed': '无法打开这个会话。',
       'inbox.sourceNotLoaded': '已打开会话，但来源消息还没有加载。',
       'inbox.noSourceTurn': '已打开会话，但这张卡没有记录来源轮次。',
-      'inbox.added': '已加入查词收件箱',
-      'inbox.already': '收件箱里已有',
+      'inbox.added': '已加入划词注解',
+      'inbox.already': '划词注解里已有',
       'inbox.occurrences': '次出现',
       'inbox.copySummary': '复制汇总',
       'inbox.copied': '已复制',
       'inbox.context': '上下文',
       'inbox.session': '会话',
       'inbox.savedEarlier': '此前保存',
-      'inbox.glossary': '生词本',
+      'inbox.glossary': '注解库',
       'inbox.summaryEmpty': '今天还没有完成的查询。',
       'inbox.summaryNote': '同一个词在不同上下文里可能是不同意思，这里按每次出现分别列出，暂不合并。',
       'inbox.earlier': '更早',
@@ -256,6 +256,7 @@ window.__ModuleLoader__.load({
     }
 
     let openInbox = () => {}
+    let openWordbook = () => {}
     let openSource = () => {}
     let sourceFlashTimer = null
     let sourceFlashElement = null
@@ -1234,6 +1235,7 @@ window.__ModuleLoader__.load({
                 if (window.confirm(tr('inbox.clearConfirm').replace('{count}', String(count)))) inbox.clearDone()
               },
             }, tr('inbox.clear')),
+            h('button', { type: 'button', className: 'dshv-inbox-btn', onClick: () => openWordbook() }, tr('inbox.glossary')),
           ),
         ),
         view === 'summary'
@@ -1349,6 +1351,7 @@ window.__ModuleLoader__.load({
           }
         }
         openInbox = () => { try { ctx.sidebarRight.openTab(INBOX_KIND) } catch (error) { console.error('gloss: open inbox failed', error) } }
+        openWordbook = () => { try { ctx.sidebarRight.openTab(KIND) } catch (error) { console.error('gloss: open glossary failed', error) } }
         openSource = item => {
           const sessionId = String(item?.sessionId ?? '')
           console.info('[gloss] open source', { sessionId, source: item?.source })

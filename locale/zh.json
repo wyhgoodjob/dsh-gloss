@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Gloss 划词注释",
-    "description": "在对话里选中文字，结合上下文解释，先放进侧栏收件箱，再收进本地生词本。",
+    "title": "Gloss 划词注解",
+    "description": "在对话里选中文字，结合上下文解释，先放进侧栏的划词注解，再收进注解库。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

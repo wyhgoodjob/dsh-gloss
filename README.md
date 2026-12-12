@@ -44,10 +44,10 @@ full dictionary entry. That is what this plugin adds to the conversation.
   IPA stays on the card; it is not spoken.
 - **Copy** puts the word, IPA, meaning, example, note, context, and any Chinese
   explanation on the clipboard with one click.
-- **Glossary** is still the curated side-panel page, but its sidebar shortcut
-  is hidden for now; an already-open Glossary tab still lists saved words. Cards
-  are ordered by the last time you looked the word up or kept it. Click a card
-  to reveal the example; the speaker reads word + meaning.
+- **Glossary** opens from the **Glossary** button in the Gloss Inbox header. It
+  is the curated side-panel page; cards are ordered by the last time you looked
+  the word up or kept it. Click a card to reveal the example; the speaker reads
+  word + meaning.
 
 ## Requirements
 
@@ -85,7 +85,8 @@ You can also add a local directory from **Settings → Plugins → Add plugin**.
    sidebar tab.
 5. Read the cards, press **Keep** on the useful ones, or open **Summary** to see
    the day's occurrences with their contexts. **Clear completed** asks first,
-   then removes completed cards; saved glossary entries stay.
+   then removes completed cards; saved glossary entries stay. Open **Glossary**
+   from the Inbox header to see kept words.
 
 The gloss follows the sentence. For example, selecting `take off` in a sentence
 about a plane gives the “leave the ground” sense, not “remove clothes”. A word

@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KIND = 'gloss-glossary'
     const INBOX_TYPE_ID = 'dsh-gloss/inbox'
     const INBOX_KIND = 'gloss-inbox'
-    const CLIENT_BUILD = '2026-12-12-source-overlay'
+    const CLIENT_BUILD = '2026-12-12-word-range4'
     const CHANNEL = '/api/gloss'
     const MAX_CONTEXT = 1200
     const CONTEXT_BEFORE = 400
@@ -670,19 +670,72 @@ window.__ModuleLoader__.load({
       return String(value).replace(/["\\]/gu, '\\$&')
     }
 
+    /** Find the selected word inside the source node, preferring the context match. */
+    function findWordRange(root, word, context) {
+      const needle = String(word ?? '').trim()
+      if (needle === '' || typeof document === 'undefined') return null
+      const walker = document.createTreeWalker(root, typeof NodeFilter === 'undefined' ? 4 : NodeFilter.SHOW_TEXT)
+      const parts = []
+      let text = ''
+      let node = walker.nextNode()
+      while (node !== null) {
+        const value = node.nodeValue ?? ''
+        if (value !== '') {
+          parts.push({ node, start: text.length, end: text.length + value.length })
+          text += value
+        }
+        node = walker.nextNode()
+      }
+      const lower = text.toLowerCase()
+      const target = needle.toLowerCase()
+      const indices = []
+      let at = lower.indexOf(target)
+      while (at !== -1) {
+        indices.push(at)
+        at = lower.indexOf(target, at + Math.max(1, target.length))
+      }
+      if (indices.length === 0) return null
+      const haystack = String(context ?? '').toLowerCase()
+      const score = index => {
+        if (haystack === '') return 0
+        let hits = 0
+        for (let offset = Math.max(0, index - 320); offset < Math.min(lower.length, index + 320); offset += 24) {
+          const chunk = lower.slice(offset, offset + 24)
+          if (chunk.length >= 12 && haystack.includes(chunk)) hits += 1
+        }
+        return hits
+      }
+      const picked = indices.map(index => ({ index, hits: score(index) })).sort((left, right) => right.hits - left.hits)[0].index
+      const start = picked
+      const end = picked + needle.length
+      const startPart = parts.find(part => start >= part.start && start < part.end)
+      const endPart = [...parts].reverse().find(part => end > part.start && end <= part.end)
+      if (startPart === undefined || endPart === undefined) return null
+      try {
+        const range = document.createRange()
+        range.setStart(startPart.node, start - startPart.start)
+        range.setEnd(endPart.node, end - endPart.start)
+        return range
+      } catch {
+        return null
+      }
+    }
+
     /**
-     * Scroll to the source node after opening its session, then flash it.
-     * The chat DOM exposes data-chat-node-key and data-chat-turn; the node key
-     * is more precise, so try it first and fall back to the turn container.
+     * Reveal the source after opening its session. Prefer the selected word
+     * inside the source node; fall back to the source node or its turn.
+     * The chat can re-render and snap back to the tail, so locate the target
+     * again on every correction instead of holding a detached node.
      */
-    function flashSource(source, sessionId, onMissing) {
-      if (typeof document === 'undefined' || source === undefined || source === null) return
+    function flashSource(item, sessionId, onMissing) {
+      if (typeof document === 'undefined' || item === undefined || item === null) return
+      const source = item.source === undefined || item.source === null ? {} : item.source
       const nodeKey = source.nodeKey === undefined || source.nodeKey === null ? '' : String(source.nodeKey)
       const turn = source.turn === undefined || source.turn === null || source.turn === '' ? '' : String(source.turn)
       if (nodeKey === '' && turn === '') return
       const session = sessionId === undefined || sessionId === null ? '' : String(sessionId)
       const scopeSelector = session === '' ? '' : `[data-conversation-session="${selectorValue(session)}"]`
-      console.info('[gloss] flash source', { session, nodeKey, turn })
+      console.info('[gloss] flash source', { session, nodeKey, turn, word: item.word })
       const token = ++sourceFlashToken
       const started = Date.now()
       if (sourceFlashTimer !== null) { clearTimeout(sourceFlashTimer); sourceFlashTimer = null }
@@ -692,88 +745,151 @@ window.__ModuleLoader__.load({
       const nodeSelector = nodeKey === '' ? '' : `[data-chat-node-key="${selectorValue(nodeKey)}"]`
       const turnSelector = turn === '' ? '' : `[data-chat-turn="${selectorValue(turn)}"]`
       let useTurn = nodeSelector === ''
-      const visible = element => (typeof HTMLElement === 'undefined' || element instanceof HTMLElement) && element.getClientRects().length > 0
-      const attempt = () => {
-        if (token !== sourceFlashToken) return
-        const selector = useTurn ? turnSelector : nodeSelector
+      let target
+      let wordRange = null
+      let overlayElement = null
+      let overlaySkippedLogged = false
+      const collect = selector => selector === ''
+        ? []
+        : [...document.querySelectorAll(selector)]
+          .map(element => ({ element, rect: element.getBoundingClientRect() }))
+          .filter(entry => entry.rect.width > 4 && entry.rect.height > 4)
+          .sort((left, right) => (right.rect.width * right.rect.height) - (left.rect.width * left.rect.height))
+      const locate = () => {
+        if (target !== undefined && target.isConnected) return true
         const scope = scopeSelector === '' ? document : document.querySelector(scopeSelector)
-        const target = selector === '' || scope === null
-          ? undefined
-          : [...scope.querySelectorAll(selector)].find(visible)
-        if (target === undefined) {
-          if (!useTurn && turnSelector !== '' && Date.now() - started > 1200) {
-            useTurn = true
-            setTimeout(attempt, 50)
-            return
+        const selector = useTurn ? turnSelector : nodeSelector
+        const candidate = scope === null || selector === '' ? undefined : collect(selector)[0]?.element
+        if (candidate === undefined) return false
+        target = candidate
+        wordRange = findWordRange(target, item.word, item.context)
+        console.info('[gloss] source relocate', { session, nodeKey, turn, word: wordRange !== null, connected: target.isConnected })
+        return true
+      }
+      const box = () => {
+        if (wordRange !== null) {
+          const rangeBox = wordRange.getBoundingClientRect()
+          if (rangeBox.width > 4 && rangeBox.height > 4) return rangeBox
+          if (target !== undefined) wordRange = findWordRange(target, item.word, item.context)
+          const retry = wordRange === null ? null : wordRange.getBoundingClientRect()
+          if (retry !== null && retry.width > 4 && retry.height > 4) return retry
+        }
+        return target === undefined ? null : target.getBoundingClientRect()
+      }
+      const intent = scroller => {
+        if (scroller === null || typeof WheelEvent !== 'function') return
+        try {
+          scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true, cancelable: true }))
+        } catch {}
+      }
+      const paint = () => {
+        if (token !== sourceFlashToken || !locate()) return
+        const current = box()
+        if (current === null) return
+        const left = Math.max(8, current.left)
+        const top = Math.max(8, current.top)
+        const right = Math.min(window.innerWidth - 8, current.right)
+        const bottom = Math.min(window.innerHeight - 8, current.bottom)
+        if (right - left < 4 || bottom - top < 4) {
+          if (overlayElement !== null) {
+            overlayElement.remove()
+            overlayElement = null
+            sourceOverlayElement = null
           }
-          if (Date.now() - started < 4000) { setTimeout(attempt, 100); return }
-          console.info('[gloss] source node not found', { session, nodeKey, turn, scope: scopeSelector !== '' })
-          if (onMissing) onMissing()
+          if (!overlaySkippedLogged) {
+            overlaySkippedLogged = true
+            console.info('[gloss] source overlay skipped', { top: current.top, bottom: current.bottom, left: current.left, right: current.right, word: wordRange !== null })
+          }
           return
         }
-        const anchor = target.closest('[data-chat-turn]') ?? target
-        console.info('[gloss] source target', { session, nodeKey, turn, tag: target.tagName, anchor: anchor.className })
-        const rect = anchor.getBoundingClientRect()
-        console.info('[gloss] source rect', { top: rect.top, left: rect.left, width: rect.width, height: rect.height, viewport: window.innerHeight })
-        const scroller = anchor.closest('[data-conversation-scroll]')
-        if (scroller !== null) {
-          const top = anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - scroller.clientHeight / 2
-          scroller.scrollTop = Math.max(0, top)
-        } else {
-          anchor.scrollIntoView({ block: 'center', behavior: 'auto' })
-        }
-        if (sourceFlashElement !== null && sourceFlashElement !== anchor) sourceFlashElement.classList.remove('dshv-source-flash')
-        if (sourceFlashTimer !== null) clearTimeout(sourceFlashTimer)
-        sourceFlashElement = anchor
-        anchor.classList.remove('dshv-source-flash')
-        void anchor.offsetWidth
-        anchor.classList.add('dshv-source-flash')
-        if (typeof anchor.animate === 'function') {
-          try {
-            sourceFlashAnimation = anchor.animate([
-              { backgroundColor: 'rgba(107,158,255,.24)', boxShadow: '0 0 0 2px rgba(107,158,255,.95), 0 0 30px rgba(107,158,255,.28)' },
-              { backgroundColor: 'rgba(107,158,255,.13)', boxShadow: '0 0 0 2px rgba(107,158,255,.55), 0 0 22px rgba(107,158,255,.16)' },
-              { backgroundColor: 'transparent', boxShadow: '0 0 0 0 rgba(107,158,255,0)' },
-            ], { duration: 3000, easing: 'ease-out' })
-          } catch {
-            sourceFlashAnimation = null
-          }
-        }
-        const overlay = () => {
-          if (token !== sourceFlashToken) return
-          const box = anchor.getBoundingClientRect()
-          const left = Math.max(8, box.left)
-          const top = Math.max(8, box.top)
-          const right = Math.min(window.innerWidth - 8, box.right)
-          const bottom = Math.min(window.innerHeight - 8, box.bottom)
-          if (right - left < 4 || bottom - top < 4) {
-            console.info('[gloss] source overlay skipped', { top: box.top, bottom: box.bottom, left: box.left, right: box.right })
-            return
-          }
+        if (overlayElement === null) {
           const element = document.createElement('div')
           element.className = 'dshv-source-overlay'
           Object.assign(element.style, {
-            position: 'fixed', pointerEvents: 'none', zIndex: '2147483000', boxSizing: 'border-box', borderRadius: '10px',
+            position: 'fixed', pointerEvents: 'none', zIndex: '2147483000', boxSizing: 'border-box', borderRadius: '8px',
             border: '2px solid rgba(107,158,255,.95)', background: 'rgba(107,158,255,.10)',
             boxShadow: '0 0 0 4px rgba(107,158,255,.18), 0 0 28px rgba(107,158,255,.35)',
             left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px`,
           })
           document.body.appendChild(element)
+          overlayElement = element
           sourceOverlayElement = element
-          console.info('[gloss] source overlay', { left, top, width: right - left, height: bottom - top })
+          console.info('[gloss] source overlay', { left, top, width: right - left, height: bottom - top, word: wordRange !== null })
           setTimeout(() => {
             element.remove()
             if (sourceOverlayElement === element) sourceOverlayElement = null
           }, 2900)
+        } else {
+          Object.assign(overlayElement.style, {
+            left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px`,
+          })
         }
-        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(overlay)
-        else overlay()
-        sourceFlashTimer = setTimeout(() => {
-          if (sourceFlashAnimation !== null) { sourceFlashAnimation.cancel(); sourceFlashAnimation = null }
-          anchor.classList.remove('dshv-source-flash')
-          if (sourceFlashElement === anchor) sourceFlashElement = null
-          sourceFlashTimer = null
-        }, 3200)
+      }
+      const reveal = force => {
+        if (token !== sourceFlashToken || !locate()) return
+        const current = box()
+        if (current === null) return
+        const scroller = target.closest('[data-conversation-scroll]')
+        if (scroller !== null) {
+          const frame = scroller.getBoundingClientRect()
+          const visibleTop = frame.top + 40
+          const visibleBottom = frame.top + scroller.clientHeight - 40
+          if (force || current.top < visibleTop || current.bottom > visibleBottom) {
+            intent(scroller)
+            const top = current.top - frame.top + scroller.scrollTop - scroller.clientHeight / 2
+            scroller.scrollTop = Math.max(0, top)
+          }
+        } else {
+          target.scrollIntoView({ block: 'center', behavior: 'auto' })
+        }
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(paint)
+        else paint()
+      }
+      const attempt = () => {
+        if (token !== sourceFlashToken) return
+        if (locate()) {
+          const rect = box()
+          if (rect !== null) {
+            console.info('[gloss] source target', { session, nodeKey, turn, tag: target.tagName, word: wordRange !== null, connected: target.isConnected })
+            console.info('[gloss] source rect', { top: rect.top, left: rect.left, width: rect.width, height: rect.height, viewport: window.innerHeight })
+          }
+          if (wordRange === null && target !== undefined) {
+            target.classList.remove('dshv-source-flash')
+            void target.offsetWidth
+            target.classList.add('dshv-source-flash')
+            sourceFlashElement = target
+            if (typeof target.animate === 'function') {
+              try {
+                sourceFlashAnimation = target.animate([
+                  { backgroundColor: 'rgba(107,158,255,.24)', boxShadow: '0 0 0 2px rgba(107,158,255,.95), 0 0 30px rgba(107,158,255,.28)' },
+                  { backgroundColor: 'rgba(107,158,255,.13)', boxShadow: '0 0 0 2px rgba(107,158,255,.55), 0 0 22px rgba(107,158,255,.16)' },
+                  { backgroundColor: 'transparent', boxShadow: '0 0 0 0 rgba(107,158,255,0)' },
+                ], { duration: 3000, easing: 'ease-out' })
+              } catch {
+                sourceFlashAnimation = null
+              }
+            }
+            sourceFlashTimer = setTimeout(() => {
+              if (sourceFlashAnimation !== null) { sourceFlashAnimation.cancel(); sourceFlashAnimation = null }
+              target?.classList.remove('dshv-source-flash')
+              if (sourceFlashElement === target) sourceFlashElement = null
+              sourceFlashTimer = null
+            }, 3200)
+          }
+          reveal(true)
+          setTimeout(() => reveal(false), 250)
+          setTimeout(() => reveal(false), 700)
+          setTimeout(() => reveal(false), 1200)
+          return
+        }
+        if (!useTurn && turnSelector !== '' && Date.now() - started > 1200) {
+          useTurn = true
+          setTimeout(attempt, 50)
+          return
+        }
+        if (Date.now() - started < 4000) { setTimeout(attempt, 100); return }
+        console.info('[gloss] source node not found', { session, nodeKey, turn, scope: scopeSelector !== '' })
+        if (onMissing) onMissing()
       }
       attempt()
     }
@@ -1182,7 +1298,7 @@ window.__ModuleLoader__.load({
             showToast(t('inbox.noSourceTurn'))
             return
           }
-          try { flashSource(source, sessionId, () => showToast(t('inbox.sourceNotLoaded'))) } catch (error) { console.debug('gloss: source flash failed', error) }
+          try { flashSource(item, sessionId, () => showToast(t('inbox.sourceNotLoaded'))) } catch (error) { console.debug('gloss: source flash failed', error) }
         }
 
         ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({

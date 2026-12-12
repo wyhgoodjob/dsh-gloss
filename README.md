@@ -33,8 +33,8 @@ full dictionary entry. That is what this plugin adds to the conversation.
   Chinese explanation; for a simple word it stays English only.
 - **Inbox** collects every lookup, newest first. A card fills in when the model
   answers; queued, loading, and failed states stay visible. The source line
-  opens its session and briefly highlights the source message; archived or
-  deleted sessions show a notice. **Summary**
+  opens its session and briefly highlights the selected word in the source
+  message; archived or deleted sessions show a notice. **Summary**
   groups the day's finished lookups by spelling and lists every occurrence with
   its context and source. It does not merge senses yet.
 - **Keep** writes a card to the long-term JSON glossary. A short passage around

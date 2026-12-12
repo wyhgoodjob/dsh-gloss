@@ -7,8 +7,8 @@ words in one paragraph without waiting for each answer.
 
 Each inbox card shows the word, its contextual meaning, an optional Chinese
 line, the source passage, and its session and time. Click the source line to
-open the session and briefly highlight the source message; archived or deleted
-sessions show a notice. **Summary** groups the day's
+open the session and briefly highlight the selected word in the source message;
+archived or deleted sessions show a notice. **Summary** groups the day's
 finished lookups by spelling and lists every occurrence with its context, so the
 same word can be compared across sentences. **Keep** writes a card to the local
 glossary; **Clear done** tidies the inbox.

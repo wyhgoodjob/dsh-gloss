@@ -97,8 +97,9 @@ context capture, model resolution, a provider error, or an unreadable reply.
 
 Inbox entries live in the browser's `localStorage`, not in the glossary file.
 They do not sync between browsers or devices, and a full page reload marks any
-still-pending lookup as interrupted so it can be retried. `Clear done` removes
-completed cards; only **Keep** writes to the long-term JSON glossary.
+still-pending lookup as interrupted so it can be retried. `Clear completed`
+asks first, then removes completed cards; only **Keep** writes to the long-term
+JSON glossary.
 
 ## The summary does not merge senses yet
 

@@ -84,7 +84,8 @@ You can also add a local directory from **Settings → Plugins → Add plugin**.
 4. When the paragraph is done, open **Gloss Inbox** from the toast or the
    sidebar tab.
 5. Read the cards, press **Keep** on the useful ones, or open **Summary** to see
-   the day's occurrences with their contexts. **Clear done** tidies the inbox.
+   the day's occurrences with their contexts. **Clear completed** asks first,
+   then removes completed cards; saved glossary entries stay.
 
 The gloss follows the sentence. For example, selecting `take off` in a sentence
 about a plane gives the “leave the ground” sense, not “remove clothes”. A word
@@ -101,8 +102,8 @@ The long-term glossary is plain JSON at:
 ```
 
 The Inbox is browser-local (`localStorage`) and is not synced between browsers.
-It keeps recent lookups for the daily summary; **Clear done** removes completed
-cards. Only **Keep** writes to the glossary file.
+It keeps recent lookups for the daily summary; **Clear completed** asks first and
+removes completed cards. Only **Keep** writes to the glossary file.
 
 A fresh install starts with an empty glossary; the plugin does not ship or
 import a sample wordbook. Set `DSH_HOME` to move the DSH home; the glossary

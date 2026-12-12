@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KIND = 'gloss-glossary'
     const INBOX_TYPE_ID = 'dsh-gloss/inbox'
     const INBOX_KIND = 'gloss-inbox'
-    const CLIENT_BUILD = '2026-12-12-flat-line'
+    const CLIENT_BUILD = '2026-12-12-clear-confirm'
     const CHANNEL = '/api/gloss'
     const MAX_CONTEXT = 1200
     const CONTEXT_BEFORE = 400
@@ -46,7 +46,8 @@ window.__ModuleLoader__.load({
       'inbox.pending': 'pending',
       'inbox.summary': 'Summary',
       'inbox.back': 'Back',
-      'inbox.clear': 'Clear done',
+      'inbox.clear': 'Clear completed',
+      'inbox.clearConfirm': 'Clear {count} completed inbox cards? This only empties the inbox; saved glossary entries stay.',
       'inbox.empty': 'No lookups yet. Select a word and press Explain.',
       'inbox.queued': 'Queued',
       'inbox.loading': 'Looking up…',
@@ -109,7 +110,8 @@ window.__ModuleLoader__.load({
       'inbox.pending': '个查询中',
       'inbox.summary': '汇总',
       'inbox.back': '返回',
-      'inbox.clear': '清空已完成',
+      'inbox.clear': '清空已完成卡片',
+      'inbox.clearConfirm': '清空 {count} 张已完成的收件箱卡片？只清收件箱，生词本里收藏的词不会删除。',
       'inbox.empty': '还没有查词。选中一个词，点“解释”。',
       'inbox.queued': '排队中',
       'inbox.loading': '查询中…',
@@ -1224,7 +1226,14 @@ window.__ModuleLoader__.load({
           ),
           h('div', { className: 'dshv-inbox-tools' },
             h('button', { type: 'button', className: 'dshv-inbox-btn', onClick: () => setView(value => value === 'list' ? 'summary' : 'list') }, view === 'list' ? tr('inbox.summary') : tr('inbox.back')),
-            h('button', { type: 'button', className: 'dshv-inbox-btn', disabled: !anyDone, onClick: () => inbox.clearDone() }, tr('inbox.clear')),
+            h('button', {
+              type: 'button', className: 'dshv-inbox-btn', disabled: !anyDone,
+              onClick: () => {
+                const count = items.filter(item => item.status === 'done').length
+                if (count === 0) return
+                if (window.confirm(tr('inbox.clearConfirm').replace('{count}', String(count)))) inbox.clearDone()
+              },
+            }, tr('inbox.clear')),
           ),
         ),
         view === 'summary'

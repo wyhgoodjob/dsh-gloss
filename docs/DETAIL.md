@@ -11,7 +11,7 @@ open the session, briefly light its source line, and highlight the selected word
 in it; archived or deleted sessions show a notice. **Summary** groups the day's
 finished lookups by spelling and lists every occurrence with its context, so the
 same word can be compared across sentences. **Keep** writes a card to the local
-glossary; **Clear done** tidies the inbox.
+glossary; **Clear completed** asks first, then removes completed inbox cards.
 
 The host half asks the model currently selected in DSH for the gloss, with the
 lowest reasoning effort the model offers and the conversation's session id. It

@@ -220,6 +220,8 @@ window.__ModuleLoader__.load({
 .dshv-isrc-link:hover{color:var(--dsw-alias-label-primary);opacity:1}
 .dshv-source-flash{animation:dshv-source-flash 3s ease-out;outline:2px solid transparent;outline-offset:3px;border-radius:8px}
 @keyframes dshv-source-flash{0%{background-color:rgba(107,158,255,.24);outline-color:rgba(107,158,255,.95);box-shadow:0 0 0 2px rgba(107,158,255,.45),0 0 30px rgba(107,158,255,.28)}55%{background-color:rgba(107,158,255,.13);outline-color:rgba(107,158,255,.55);box-shadow:0 0 0 2px rgba(107,158,255,.22),0 0 22px rgba(107,158,255,.16)}100%{background-color:transparent;outline-color:transparent;box-shadow:none}}
+.dshv-source-overlay{position:fixed;box-sizing:border-box;pointer-events:none;z-index:2147483000;border-radius:10px;border:2px solid rgba(107,158,255,.95);background:rgba(107,158,255,.10);box-shadow:0 0 0 4px rgba(107,158,255,.18),0 0 28px rgba(107,158,255,.35);animation:dshv-source-overlay 2.8s ease-out forwards}
+@keyframes dshv-source-overlay{0%,58%{opacity:1}100%{opacity:0}}
 .dshv-iactions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .dshv-iactions .dshv-icon{width:22px;height:22px}
 .dshv-summary{display:flex;flex-direction:column;gap:10px}
@@ -255,6 +257,7 @@ window.__ModuleLoader__.load({
     let sourceFlashTimer = null
     let sourceFlashElement = null
     let sourceFlashAnimation = null
+    let sourceOverlayElement = null
     let sourceFlashToken = 0
     let inboxToast = null
     let inboxToastTimer = null
@@ -684,6 +687,7 @@ window.__ModuleLoader__.load({
       const started = Date.now()
       if (sourceFlashTimer !== null) { clearTimeout(sourceFlashTimer); sourceFlashTimer = null }
       if (sourceFlashAnimation !== null) { sourceFlashAnimation.cancel(); sourceFlashAnimation = null }
+      if (sourceOverlayElement !== null) { sourceOverlayElement.remove(); sourceOverlayElement = null }
       if (sourceFlashElement !== null) { sourceFlashElement.classList.remove('dshv-source-flash'); sourceFlashElement = null }
       const nodeSelector = nodeKey === '' ? '' : `[data-chat-node-key="${selectorValue(nodeKey)}"]`
       const turnSelector = turn === '' ? '' : `[data-chat-turn="${selectorValue(turn)}"]`
@@ -707,23 +711,26 @@ window.__ModuleLoader__.load({
           if (onMissing) onMissing()
           return
         }
-        console.info('[gloss] source target', { session, nodeKey, turn, tag: target.tagName })
-        const scroller = target.closest('[data-conversation-scroll]')
+        const anchor = target.closest('[data-chat-turn]') ?? target
+        console.info('[gloss] source target', { session, nodeKey, turn, tag: target.tagName, anchor: anchor.className })
+        const rect = anchor.getBoundingClientRect()
+        console.info('[gloss] source rect', { top: rect.top, left: rect.left, width: rect.width, height: rect.height, viewport: window.innerHeight })
+        const scroller = anchor.closest('[data-conversation-scroll]')
         if (scroller !== null) {
-          const top = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - scroller.clientHeight / 2
+          const top = anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - scroller.clientHeight / 2
           scroller.scrollTop = Math.max(0, top)
         } else {
-          target.scrollIntoView({ block: 'center', behavior: 'auto' })
+          anchor.scrollIntoView({ block: 'center', behavior: 'auto' })
         }
-        if (sourceFlashElement !== null && sourceFlashElement !== target) sourceFlashElement.classList.remove('dshv-source-flash')
+        if (sourceFlashElement !== null && sourceFlashElement !== anchor) sourceFlashElement.classList.remove('dshv-source-flash')
         if (sourceFlashTimer !== null) clearTimeout(sourceFlashTimer)
-        sourceFlashElement = target
-        target.classList.remove('dshv-source-flash')
-        void target.offsetWidth
-        target.classList.add('dshv-source-flash')
-        if (typeof target.animate === 'function') {
+        sourceFlashElement = anchor
+        anchor.classList.remove('dshv-source-flash')
+        void anchor.offsetWidth
+        anchor.classList.add('dshv-source-flash')
+        if (typeof anchor.animate === 'function') {
           try {
-            sourceFlashAnimation = target.animate([
+            sourceFlashAnimation = anchor.animate([
               { backgroundColor: 'rgba(107,158,255,.24)', boxShadow: '0 0 0 2px rgba(107,158,255,.95), 0 0 30px rgba(107,158,255,.28)' },
               { backgroundColor: 'rgba(107,158,255,.13)', boxShadow: '0 0 0 2px rgba(107,158,255,.55), 0 0 22px rgba(107,158,255,.16)' },
               { backgroundColor: 'transparent', boxShadow: '0 0 0 0 rgba(107,158,255,0)' },
@@ -732,10 +739,39 @@ window.__ModuleLoader__.load({
             sourceFlashAnimation = null
           }
         }
+        const overlay = () => {
+          if (token !== sourceFlashToken) return
+          const box = anchor.getBoundingClientRect()
+          const left = Math.max(8, box.left)
+          const top = Math.max(8, box.top)
+          const right = Math.min(window.innerWidth - 8, box.right)
+          const bottom = Math.min(window.innerHeight - 8, box.bottom)
+          if (right - left < 4 || bottom - top < 4) {
+            console.info('[gloss] source overlay skipped', { top: box.top, bottom: box.bottom, left: box.left, right: box.right })
+            return
+          }
+          const element = document.createElement('div')
+          element.className = 'dshv-source-overlay'
+          Object.assign(element.style, {
+            position: 'fixed', pointerEvents: 'none', zIndex: '2147483000', boxSizing: 'border-box', borderRadius: '10px',
+            border: '2px solid rgba(107,158,255,.95)', background: 'rgba(107,158,255,.10)',
+            boxShadow: '0 0 0 4px rgba(107,158,255,.18), 0 0 28px rgba(107,158,255,.35)',
+            left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px`,
+          })
+          document.body.appendChild(element)
+          sourceOverlayElement = element
+          console.info('[gloss] source overlay', { left, top, width: right - left, height: bottom - top })
+          setTimeout(() => {
+            element.remove()
+            if (sourceOverlayElement === element) sourceOverlayElement = null
+          }, 2900)
+        }
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(overlay)
+        else overlay()
         sourceFlashTimer = setTimeout(() => {
           if (sourceFlashAnimation !== null) { sourceFlashAnimation.cancel(); sourceFlashAnimation = null }
-          target.classList.remove('dshv-source-flash')
-          if (sourceFlashElement === target) sourceFlashElement = null
+          anchor.classList.remove('dshv-source-flash')
+          if (sourceFlashElement === anchor) sourceFlashElement = null
           sourceFlashTimer = null
         }, 3200)
       }

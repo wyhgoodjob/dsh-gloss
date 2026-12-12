@@ -117,8 +117,9 @@ selections will drain in order rather than all at once.
 ## Source opens the session, not the exact turn
 
 The source line on an inbox card opens the session, scrolls to the selected
-word, and flashes it when that text is already loaded. If the word cannot be
-found, it falls back to the source node or its turn. The card records the turn
+word, and briefly lights its whole line plus a padded box around the word when
+that text is already loaded. If the word cannot be found, it falls back to the
+source node or its turn. The card records the turn
 number, but DSH does not expose a public turn-anchor or load-through hook to
 client plugins; if the source turn is not in the loaded history, the flash
 cannot find it and the session's restored scroll position decides where it

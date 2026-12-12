@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KIND = 'gloss-glossary'
     const INBOX_TYPE_ID = 'dsh-gloss/inbox'
     const INBOX_KIND = 'gloss-inbox'
-    const CLIENT_BUILD = '2026-12-12-word-range5'
+    const CLIENT_BUILD = '2026-12-12-line-highlight'
     const CHANNEL = '/api/gloss'
     const MAX_CONTEXT = 1200
     const CONTEXT_BEFORE = 400
@@ -221,6 +221,8 @@ window.__ModuleLoader__.load({
 .dshv-source-flash{animation:dshv-source-flash 3s ease-out;outline:2px solid transparent;outline-offset:3px;border-radius:8px}
 @keyframes dshv-source-flash{0%{background-color:rgba(107,158,255,.24);outline-color:rgba(107,158,255,.95);box-shadow:0 0 0 2px rgba(107,158,255,.45),0 0 30px rgba(107,158,255,.28)}55%{background-color:rgba(107,158,255,.13);outline-color:rgba(107,158,255,.55);box-shadow:0 0 0 2px rgba(107,158,255,.22),0 0 22px rgba(107,158,255,.16)}100%{background-color:transparent;outline-color:transparent;box-shadow:none}}
 .dshv-source-overlay{position:fixed;box-sizing:border-box;pointer-events:none;z-index:2147483000;border-radius:10px;border:2px solid rgba(107,158,255,.95);background:rgba(107,158,255,.10);box-shadow:0 0 0 4px rgba(107,158,255,.18),0 0 28px rgba(107,158,255,.35);animation:dshv-source-overlay 2.8s ease-out forwards}
+.dshv-source-line{position:fixed;box-sizing:border-box;pointer-events:none;z-index:2147483000;border-radius:8px;background:rgba(107,158,255,.11);box-shadow:inset 0 0 0 1px rgba(107,158,255,.20),0 0 24px rgba(107,158,255,.08);animation:dshv-source-overlay 2.8s ease-out forwards}
+.dshv-source-word{position:absolute;box-sizing:border-box;border-radius:6px;border:2px solid rgba(107,158,255,.95);background:rgba(107,158,255,.16);box-shadow:0 0 0 4px rgba(107,158,255,.16),0 0 24px rgba(107,158,255,.30)}
 @keyframes dshv-source-overlay{0%,58%{opacity:1}100%{opacity:0}}
 .dshv-iactions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .dshv-iactions .dshv-icon{width:22px;height:22px}
@@ -748,6 +750,8 @@ window.__ModuleLoader__.load({
       let target
       let wordRange = null
       let overlayElement = null
+      let wordElement = null
+      let overlayKind = ''
       let overlaySkippedLogged = false
       const collect = selector => selector === ''
         ? []
@@ -782,26 +786,87 @@ window.__ModuleLoader__.load({
           scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true, cancelable: true }))
         } catch {}
       }
+      const lineBox = wordBox => {
+        const start = wordRange === null ? null : wordRange.startContainer
+        let element = start !== null && start.nodeType === 3 ? start.parentElement : start
+        let block = element
+        while (block !== null && block !== target && !(block instanceof HTMLElement && /^(P|LI|H1|H2|H3|H4|H5|H6|BLOCKQUOTE|PRE|TD|TH|DD|DT)$/u.test(block.tagName))) block = block.parentElement
+        const base = block instanceof HTMLElement ? block.getBoundingClientRect() : target.getBoundingClientRect()
+        const left = Math.max(8, Math.min(base.left, wordBox.left) - 10)
+        const right = Math.min(window.innerWidth - 8, Math.max(base.right, wordBox.right) + 10)
+        const top = Math.max(8, wordBox.top - 7)
+        const bottom = Math.min(window.innerHeight - 8, wordBox.bottom + 7)
+        if (right - left < 4 || bottom - top < 4) return null
+        return { left, top, width: right - left, height: bottom - top }
+      }
+      const resetOverlay = () => {
+        if (overlayElement !== null) overlayElement.remove()
+        overlayElement = null
+        wordElement = null
+        overlayKind = ''
+        sourceOverlayElement = null
+      }
       const paint = () => {
         if (token !== sourceFlashToken || !locate()) return
         const current = box()
         if (current === null) return
+        if (wordRange !== null) {
+          const line = lineBox(current)
+          if (line === null) {
+            resetOverlay()
+            if (!overlaySkippedLogged) {
+              overlaySkippedLogged = true
+              console.info('[gloss] source overlay skipped', { top: current.top, bottom: current.bottom, left: current.left, right: current.right, word: true })
+            }
+            return
+          }
+          const padX = 6
+          const padY = 4
+          const word = {
+            left: current.left - padX - line.left,
+            top: current.top - padY - line.top,
+            width: current.width + padX * 2,
+            height: current.height + padY * 2,
+          }
+          if (overlayElement !== null && overlayKind !== 'line') resetOverlay()
+          if (overlayElement === null) {
+            const container = document.createElement('div')
+            container.className = 'dshv-source-line'
+            const inner = document.createElement('div')
+            inner.className = 'dshv-source-word'
+            container.appendChild(inner)
+            document.body.appendChild(container)
+            overlayElement = container
+            wordElement = inner
+            overlayKind = 'line'
+            sourceOverlayElement = container
+            console.info('[gloss] source line overlay', { line, word })
+            setTimeout(() => {
+              container.remove()
+              if (sourceOverlayElement === container) sourceOverlayElement = null
+            }, 2900)
+          }
+          Object.assign(overlayElement.style, {
+            left: `${line.left}px`, top: `${line.top}px`, width: `${line.width}px`, height: `${line.height}px`,
+          })
+          Object.assign(wordElement.style, {
+            left: `${word.left}px`, top: `${word.top}px`, width: `${word.width}px`, height: `${word.height}px`,
+          })
+          return
+        }
         const left = Math.max(8, current.left)
         const top = Math.max(8, current.top)
         const right = Math.min(window.innerWidth - 8, current.right)
         const bottom = Math.min(window.innerHeight - 8, current.bottom)
         if (right - left < 4 || bottom - top < 4) {
-          if (overlayElement !== null) {
-            overlayElement.remove()
-            overlayElement = null
-            sourceOverlayElement = null
-          }
+          resetOverlay()
           if (!overlaySkippedLogged) {
             overlaySkippedLogged = true
-            console.info('[gloss] source overlay skipped', { top: current.top, bottom: current.bottom, left: current.left, right: current.right, word: wordRange !== null })
+            console.info('[gloss] source overlay skipped', { top: current.top, bottom: current.bottom, left: current.left, right: current.right, word: false })
           }
           return
         }
+        if (overlayElement !== null && overlayKind !== 'target') resetOverlay()
         if (overlayElement === null) {
           const element = document.createElement('div')
           element.className = 'dshv-source-overlay'
@@ -813,8 +878,9 @@ window.__ModuleLoader__.load({
           })
           document.body.appendChild(element)
           overlayElement = element
+          overlayKind = 'target'
           sourceOverlayElement = element
-          console.info('[gloss] source overlay', { left, top, width: right - left, height: bottom - top, word: wordRange !== null })
+          console.info('[gloss] source overlay', { left, top, width: right - left, height: bottom - top, word: false })
           setTimeout(() => {
             element.remove()
             if (sourceOverlayElement === element) sourceOverlayElement = null

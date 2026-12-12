@@ -8,6 +8,7 @@ window.__ModuleLoader__.load({
     const KIND = 'gloss-glossary'
     const INBOX_TYPE_ID = 'dsh-gloss/inbox'
     const INBOX_KIND = 'gloss-inbox'
+    const CLIENT_BUILD = '2026-12-12-flash-scope'
     const CHANNEL = '/api/gloss'
     const MAX_CONTEXT = 1200
     const CONTEXT_BEFORE = 400
@@ -62,6 +63,7 @@ window.__ModuleLoader__.load({
       'inbox.missing': 'This session is unavailable. It may have been deleted.',
       'inbox.openFailed': 'Could not open this session.',
       'inbox.sourceNotLoaded': 'Opened the session, but the source message is not loaded.',
+      'inbox.noSourceTurn': 'Opened the session, but this card has no source turn recorded.',
       'inbox.added': 'Added to Gloss Inbox',
       'inbox.already': 'Already in the inbox',
       'inbox.occurrences': 'occurrences',
@@ -124,6 +126,7 @@ window.__ModuleLoader__.load({
       'inbox.missing': '会话不可用，可能已被删除。',
       'inbox.openFailed': '无法打开这个会话。',
       'inbox.sourceNotLoaded': '已打开会话，但来源消息还没有加载。',
+      'inbox.noSourceTurn': '已打开会话，但这张卡没有记录来源轮次。',
       'inbox.added': '已加入查词收件箱',
       'inbox.already': '收件箱里已有',
       'inbox.occurrences': '次出现',
@@ -750,7 +753,8 @@ window.__ModuleLoader__.load({
       const source = sourceText === '' ? null : h('button', {
         type: 'button', className: 'dshv-isrc dshv-isrc-link',
         title: tr('inbox.openSession'), 'aria-label': tr('inbox.openSession'),
-        onClick: onOpenSource, onPointerDown: event => event.preventDefault(),
+        onClick: () => { console.info('[gloss] source click', { id: item.id, source: item.source }); onOpenSource() },
+        onPointerDown: event => event.preventDefault(),
       }, sourceText)
 
       const head = h('div', { className: 'dshv-ihead' },
@@ -843,7 +847,8 @@ window.__ModuleLoader__.load({
               return sourceText === '' ? null : h('button', {
                 type: 'button', className: 'dshv-isrc dshv-isrc-link',
                 title: tr('inbox.openSession'), 'aria-label': tr('inbox.openSession'),
-                onClick: () => onOpenSource(item), onPointerDown: event => event.preventDefault(),
+                onClick: () => { console.info('[gloss] source click', { id: item.id, source: item.source }); onOpenSource(item) },
+                onPointerDown: event => event.preventDefault(),
               }, sourceText)
             })(),
           )),
@@ -1082,6 +1087,7 @@ window.__ModuleLoader__.load({
       name: 'gloss',
       inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'uiWorkspace', 'workspaces', 'sessions'],
       apply(ctx) {
+        console.info('[gloss] client', CLIENT_BUILD)
         ctx.effect(() => ctx.locale.register(NS, dicts), 'gloss: locale')
         ctx.effect(() => {
           if (typeof document === 'undefined') return
@@ -1117,6 +1123,7 @@ window.__ModuleLoader__.load({
         openInbox = () => { try { ctx.sidebarRight.openTab(INBOX_KIND) } catch (error) { console.error('gloss: open inbox failed', error) } }
         openSource = item => {
           const sessionId = String(item?.sessionId ?? '')
+          console.info('[gloss] open source', { sessionId, source: item?.source })
           if (sessionId === '') { showToast(t('inbox.noSession')); return }
           try {
             const archived = ctx.workspaces?.list?.getSnapshot?.().archivedSessionIds ?? []
@@ -1133,7 +1140,13 @@ window.__ModuleLoader__.load({
             showToast(t('inbox.openFailed'))
             return
           }
-          try { flashSource(item.source, sessionId, () => showToast(t('inbox.sourceNotLoaded'))) } catch (error) { console.debug('gloss: source flash failed', error) }
+          const source = item?.source
+          const hasSource = source !== undefined && source !== null && ((source.nodeKey !== undefined && source.nodeKey !== '') || (source.turn !== undefined && source.turn !== null && source.turn !== ''))
+          if (!hasSource) {
+            showToast(t('inbox.noSourceTurn'))
+            return
+          }
+          try { flashSource(source, sessionId, () => showToast(t('inbox.sourceNotLoaded'))) } catch (error) { console.debug('gloss: source flash failed', error) }
         }
 
         ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({

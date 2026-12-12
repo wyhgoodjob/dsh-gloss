@@ -44,10 +44,10 @@ full dictionary entry. That is what this plugin adds to the conversation.
   IPA stays on the card; it is not spoken.
 - **Copy** puts the word, IPA, meaning, example, note, context, and any Chinese
   explanation on the clipboard with one click.
-- **Glossary** remains the curated side-panel page. Cards are ordered by the
-  last time you looked the word up or kept it, so the words you touch most stay
-  near the top. Click a card to reveal the example; the speaker reads word +
-  meaning.
+- **Glossary** is still the curated side-panel page, but its sidebar shortcut
+  is hidden for now; an already-open Glossary tab still lists saved words. Cards
+  are ordered by the last time you looked the word up or kept it. Click a card
+  to reveal the example; the speaker reads word + meaning.
 
 ## Requirements
 
@@ -81,8 +81,8 @@ You can also add a local directory from **Settings → Plugins → Add plugin**.
 2. Click **Explain**. The popover closes at once; the card waits in the inbox.
 3. Keep reading, or select another word and press Explain again. Up to three
    lookups run at once and the rest queue.
-4. When the paragraph is done, open **Gloss Inbox** from the toast, the sidebar
-   tab, or **Glossary → Gloss Inbox**.
+4. When the paragraph is done, open **Gloss Inbox** from the toast or the
+   sidebar tab.
 5. Read the cards, press **Keep** on the useful ones, or open **Summary** to see
    the day's occurrences with their contexts. **Clear done** tidies the inbox.
 

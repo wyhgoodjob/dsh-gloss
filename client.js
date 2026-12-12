@@ -247,7 +247,6 @@ window.__ModuleLoader__.load({
     }
 
     let rpc = async () => { throw new Error('The lookup service is not ready.') }
-    let openWordbook = () => {}
     const bus = {
       listeners: new Set(),
       bump() { for (const listener of [...bus.listeners]) listener() },
@@ -1226,7 +1225,6 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dshv-inbox-tools' },
             h('button', { type: 'button', className: 'dshv-inbox-btn', onClick: () => setView(value => value === 'list' ? 'summary' : 'list') }, view === 'list' ? tr('inbox.summary') : tr('inbox.back')),
             h('button', { type: 'button', className: 'dshv-inbox-btn', disabled: !anyDone, onClick: () => inbox.clearDone() }, tr('inbox.clear')),
-            h('button', { type: 'button', className: 'dshv-inbox-btn', onClick: () => openWordbook() }, tr('inbox.glossary')),
           ),
         ),
         view === 'summary'
@@ -1341,7 +1339,6 @@ window.__ModuleLoader__.load({
             clearTimeout(timer)
           }
         }
-        openWordbook = () => { try { ctx.sidebarRight.openTab(KIND) } catch (error) { console.error('gloss: open glossary failed', error) } }
         openInbox = () => { try { ctx.sidebarRight.openTab(INBOX_KIND) } catch (error) { console.error('gloss: open inbox failed', error) } }
         openSource = item => {
           const sessionId = String(item?.sessionId ?? '')

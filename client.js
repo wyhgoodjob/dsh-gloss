@@ -669,12 +669,14 @@ window.__ModuleLoader__.load({
      * The chat DOM exposes data-chat-node-key and data-chat-turn; the node key
      * is more precise, so try it first and fall back to the turn container.
      */
-    function flashSource(source, onMissing) {
+    function flashSource(source, sessionId, onMissing) {
       if (typeof document === 'undefined' || source === undefined || source === null) return
       const nodeKey = source.nodeKey === undefined || source.nodeKey === null ? '' : String(source.nodeKey)
       const turn = source.turn === undefined || source.turn === null || source.turn === '' ? '' : String(source.turn)
       if (nodeKey === '' && turn === '') return
-      console.debug('gloss: flash source', { nodeKey, turn })
+      const session = sessionId === undefined || sessionId === null ? '' : String(sessionId)
+      const scopeSelector = session === '' ? '' : `[data-conversation-session="${selectorValue(session)}"]`
+      console.info('[gloss] flash source', { session, nodeKey, turn })
       const token = ++sourceFlashToken
       const started = Date.now()
       if (sourceFlashTimer !== null) { clearTimeout(sourceFlashTimer); sourceFlashTimer = null }
@@ -687,9 +689,10 @@ window.__ModuleLoader__.load({
       const attempt = () => {
         if (token !== sourceFlashToken) return
         const selector = useTurn ? turnSelector : nodeSelector
-        const target = selector === ''
+        const scope = scopeSelector === '' ? document : document.querySelector(scopeSelector)
+        const target = selector === '' || scope === null
           ? undefined
-          : [...document.querySelectorAll(selector)].find(visible)
+          : [...scope.querySelectorAll(selector)].find(visible)
         if (target === undefined) {
           if (!useTurn && turnSelector !== '' && Date.now() - started > 1200) {
             useTurn = true
@@ -697,12 +700,18 @@ window.__ModuleLoader__.load({
             return
           }
           if (Date.now() - started < 4000) { setTimeout(attempt, 100); return }
-          console.debug('gloss: source node not found', { nodeKey, turn })
+          console.info('[gloss] source node not found', { session, nodeKey, turn, scope: scopeSelector !== '' })
           if (onMissing) onMissing()
           return
         }
-        console.debug('gloss: source target', { nodeKey, turn, tag: target.tagName })
-        target.scrollIntoView({ block: 'center', behavior: 'auto' })
+        console.info('[gloss] source target', { session, nodeKey, turn, tag: target.tagName })
+        const scroller = target.closest('[data-conversation-scroll]')
+        if (scroller !== null) {
+          const top = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - scroller.clientHeight / 2
+          scroller.scrollTop = Math.max(0, top)
+        } else {
+          target.scrollIntoView({ block: 'center', behavior: 'auto' })
+        }
         if (sourceFlashElement !== null && sourceFlashElement !== target) sourceFlashElement.classList.remove('dshv-source-flash')
         if (sourceFlashTimer !== null) clearTimeout(sourceFlashTimer)
         sourceFlashElement = target
@@ -1124,7 +1133,7 @@ window.__ModuleLoader__.load({
             showToast(t('inbox.openFailed'))
             return
           }
-          try { flashSource(item.source, () => showToast(t('inbox.sourceNotLoaded'))) } catch (error) { console.debug('gloss: source flash failed', error) }
+          try { flashSource(item.source, sessionId, () => showToast(t('inbox.sourceNotLoaded'))) } catch (error) { console.debug('gloss: source flash failed', error) }
         }
 
         ctx.slots.inject('conversation.chat.text-interaction', () => ctx.slots.register({

@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KIND = 'gloss-glossary'
     const INBOX_TYPE_ID = 'dsh-gloss/inbox'
     const INBOX_KIND = 'gloss-inbox'
-    const CLIENT_BUILD = '2026-12-12-word-range4'
+    const CLIENT_BUILD = '2026-12-12-word-range5'
     const CHANNEL = '/api/gloss'
     const MAX_CONTEXT = 1200
     const CONTEXT_BEFORE = 400
@@ -877,9 +877,13 @@ window.__ModuleLoader__.load({
             }, 3200)
           }
           reveal(true)
-          setTimeout(() => reveal(false), 250)
-          setTimeout(() => reveal(false), 700)
-          setTimeout(() => reveal(false), 1200)
+          const deadline = performance.now() + 2800
+          const tick = () => {
+            if (token !== sourceFlashToken) return
+            reveal(false)
+            if (typeof requestAnimationFrame === 'function' && performance.now() < deadline) requestAnimationFrame(tick)
+          }
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick)
           return
         }
         if (!useTurn && turnSelector !== '' && Date.now() - started > 1200) {

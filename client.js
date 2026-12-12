@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KIND = 'gloss-glossary'
     const INBOX_TYPE_ID = 'dsh-gloss/inbox'
     const INBOX_KIND = 'gloss-inbox'
-    const CLIENT_BUILD = '2026-12-12-line-highlight'
+    const CLIENT_BUILD = '2026-12-12-flat-line'
     const CHANNEL = '/api/gloss'
     const MAX_CONTEXT = 1200
     const CONTEXT_BEFORE = 400
@@ -221,7 +221,7 @@ window.__ModuleLoader__.load({
 .dshv-source-flash{animation:dshv-source-flash 3s ease-out;outline:2px solid transparent;outline-offset:3px;border-radius:8px}
 @keyframes dshv-source-flash{0%{background-color:rgba(107,158,255,.24);outline-color:rgba(107,158,255,.95);box-shadow:0 0 0 2px rgba(107,158,255,.45),0 0 30px rgba(107,158,255,.28)}55%{background-color:rgba(107,158,255,.13);outline-color:rgba(107,158,255,.55);box-shadow:0 0 0 2px rgba(107,158,255,.22),0 0 22px rgba(107,158,255,.16)}100%{background-color:transparent;outline-color:transparent;box-shadow:none}}
 .dshv-source-overlay{position:fixed;box-sizing:border-box;pointer-events:none;z-index:2147483000;border-radius:10px;border:2px solid rgba(107,158,255,.95);background:rgba(107,158,255,.10);box-shadow:0 0 0 4px rgba(107,158,255,.18),0 0 28px rgba(107,158,255,.35);animation:dshv-source-overlay 2.8s ease-out forwards}
-.dshv-source-line{position:fixed;box-sizing:border-box;pointer-events:none;z-index:2147483000;border-radius:8px;background:rgba(107,158,255,.11);box-shadow:inset 0 0 0 1px rgba(107,158,255,.20),0 0 24px rgba(107,158,255,.08);animation:dshv-source-overlay 2.8s ease-out forwards}
+.dshv-source-line{position:fixed;box-sizing:border-box;pointer-events:none;z-index:2147483000;border-radius:0;background:rgba(107,158,255,.10);animation:dshv-source-overlay 2.8s ease-out forwards}
 .dshv-source-word{position:absolute;box-sizing:border-box;border-radius:6px;border:2px solid rgba(107,158,255,.95);background:rgba(107,158,255,.16);box-shadow:0 0 0 4px rgba(107,158,255,.16),0 0 24px rgba(107,158,255,.30)}
 @keyframes dshv-source-overlay{0%,58%{opacity:1}100%{opacity:0}}
 .dshv-iactions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}

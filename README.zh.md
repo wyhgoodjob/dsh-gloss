@@ -8,7 +8,7 @@
 
 点 **解释** 后卡片进入右侧的 **划词注解**，阅读不中断；最多同时查 3 个，结果回来后就地填充。**汇总** 按词列出当天的每次出现，并保留各自的上下文，方便比较同一个词在不同句子里的意思。
 
-**状态：** 早期原型，可以使用。已在 DSH `0.2.2-rc.5` + DeepSeek V4.1 Flash 上测试。界面和查词用的提示词都可能调整。已知问题见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)，未来方向见 [ROADMAP.md](ROADMAP.md)。
+**状态：** 早期原型，可以使用。已在 DSH `0.2.2-rc.5` 与 `0.3.0-rc.1` + DeepSeek V4.1 Flash 上测试。界面和查词用的提示词都可能调整。已知问题见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)，未来方向见 [ROADMAP.md](ROADMAP.md)。
 
 *gloss* 指对句子中某个词用法的简短说明，不是完整的词典条目。
 

@@ -37,6 +37,9 @@
       ]
     }
   },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.4.0"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/wyhgoodjob/dsh-gloss.git"

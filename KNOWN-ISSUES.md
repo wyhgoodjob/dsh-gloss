@@ -1,6 +1,6 @@
 # Known issues and roadmap
 
-Tested on DSH `0.2.2-rc.5`, Web GUI, with DeepSeek V4.1 Flash.
+Tested on DSH `0.2.2-rc.5` and `0.3.0-rc.1`, Web GUI, with DeepSeek V4.1 Flash.
 
 ## Lookups are still a little slow
 

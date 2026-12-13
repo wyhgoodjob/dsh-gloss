@@ -13,7 +13,7 @@ groups the day's occurrences by spelling and keeps each context separate, so the
 same word can be compared across sentences.
 
 **Status:** early prototype, usable. Tested with DeepSeek V4.1 Flash on DSH
-`0.2.2-rc.5`. The UI and the lookup prompt may change. See
+`0.2.2-rc.5` and `0.3.0-rc.1`. The UI and the lookup prompt may change. See
 [KNOWN-ISSUES.md](KNOWN-ISSUES.md) for limitations and [ROADMAP.md](ROADMAP.md)
 for the direction.
 

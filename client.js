@@ -8,13 +8,13 @@ window.__ModuleLoader__.load({
     const KIND = 'gloss-glossary'
     const INBOX_TYPE_ID = 'dsh-gloss/inbox'
     const INBOX_KIND = 'gloss-inbox'
-    const CLIENT_BUILD = '2026-12-12-annotation-library'
+    const CLIENT_BUILD = '2026-12-18-auto-open-inbox'
     const CHANNEL = '/api/gloss'
+    const SETTINGS_NAMESPACE = 'gloss'
     const MAX_CONTEXT = 1200
     const CONTEXT_BEFORE = 400
     const CONTEXT_AFTER = 700
     const INBOX_KEY = 'dsh-gloss:inbox:v1'
-    const INBOX_SEEN_KEY = 'dsh-gloss:inbox-seen'
     const INBOX_LIMIT = 300
     const MAX_ACTIVE_LOOKUPS = 3
 
@@ -81,6 +81,13 @@ window.__ModuleLoader__.load({
       'inbox.justNow': 'just now',
       'inbox.details': 'Details',
       'inbox.hide': 'Hide',
+      'settings.summary': 'Open the Gloss Inbox automatically after each lookup.',
+      'settings.autoOpen.label': 'Open the sidebar after each lookup',
+      'settings.autoOpen.hint': 'When on, Explain opens the Gloss Inbox right away. When off, lookups only show a notification with an Open button.',
+      'settings.loading': 'Loading setting…',
+      'settings.saving': 'Saving…',
+      'settings.unavailable': 'This setting cannot be changed in the current profile.',
+      'settings.saveFailed': 'Could not save this setting. Try again.',
     }
     const zh = {
       'menu.explain': '解释',
@@ -145,6 +152,13 @@ window.__ModuleLoader__.load({
       'inbox.justNow': '刚刚',
       'inbox.details': '详情',
       'inbox.hide': '收起',
+      'settings.summary': '查词后自动在右侧打开划词注解。',
+      'settings.autoOpen.label': '查词后自动打开侧边栏',
+      'settings.autoOpen.hint': '开启后，点“解释”会立即打开右侧的划词注解；关闭后只显示带“打开”按钮的通知。',
+      'settings.loading': '正在读取设置…',
+      'settings.saving': '正在保存…',
+      'settings.unavailable': '当前配置下无法修改这个选项。',
+      'settings.saveFailed': '保存设置失败，请重试。',
     }
     const dicts = { en, zh, ja: en, es: en, fr: en, de: en, ru: en, pt: en }
 
@@ -236,16 +250,32 @@ window.__ModuleLoader__.load({
 .dshv-summary-occ{border-left:2px solid var(--dsw-alias-border-l2);padding:2px 0 2px 8px;margin-top:7px}
 .dshv-summary-occ .dshv-meaning{margin-top:0}
 .dshv-summary-occ .dshv-ictx{margin-top:4px}
+.dshv-setting{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:12px 14px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
+.dshv-setting-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dshv-setting-label{font:var(--dsw-font-xs-13)}
+.dshv-setting-hint{font:var(--dsw-font-xxs-12);line-height:1.45;color:var(--dsw-alias-label-secondary)}
+.dshv-setting-note{font:var(--dsw-font-xxs-12);line-height:1.45;color:var(--dsw-alias-label-secondary)}
+.dshv-setting-error{font:var(--dsw-font-xxs-12);line-height:1.45;color:var(--dsw-alias-state-error-primary)}
+.dshv-switch{box-sizing:border-box;position:relative;flex:0 0 auto;width:36px;height:20px;margin-top:2px;padding:2px;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-alias-border-l3,var(--dsw-alias-border-l2));cursor:pointer}
+.dshv-switch[aria-checked="true"]{background:var(--dsw-alias-brand-primary)}
+.dshv-switch:disabled{cursor:default;opacity:.5}
+.dshv-switch:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:2px}
+.dshv-switch-thumb{display:block;width:16px;height:16px;border-radius:50%;corner-shape:round;background:var(--dsw-alias-label-primary-foreground,var(--dsw-alias-bg-base));transition:transform 120ms ease}
+.dshv-switch[aria-checked="false"] .dshv-switch-thumb{background:var(--dsw-alias-switch-thumb,var(--dsw-alias-label-primary-foreground,var(--dsw-alias-bg-base)))}
+.dshv-switch[aria-checked="true"] .dshv-switch-thumb{transform:translateX(16px)}
 .dshv-toast{position:fixed;right:20px;bottom:20px;z-index:2147483000;display:flex;align-items:center;gap:10px;max-width:min(360px,calc(100vw - 32px));background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);box-shadow:var(--dsw-elevation-panel);border-radius:10px;padding:9px 12px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}
 .dshv-toast button{font:inherit;color:var(--dsw-alias-brand-primary);background:transparent;border:none;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 `
 
-    if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css="dsh-gloss"]') === null) {
-      const tag = document.createElement('style')
-      tag.dataset.plugin = 'dsh-gloss'
-      tag.dataset.pluginCss = 'dsh-gloss'
+    if (typeof document !== 'undefined') {
+      let tag = document.querySelector('style[data-plugin-css="dsh-gloss"]')
+      if (tag === null) {
+        tag = document.createElement('style')
+        tag.dataset.plugin = 'dsh-gloss'
+        tag.dataset.pluginCss = 'dsh-gloss'
+        document.head.appendChild(tag)
+      }
       tag.textContent = CSS
-      document.head.appendChild(tag)
     }
 
     let rpc = async () => { throw new Error('The lookup service is not ready.') }
@@ -258,6 +288,7 @@ window.__ModuleLoader__.load({
     let openInbox = () => {}
     let openWordbook = () => {}
     let openSource = () => {}
+    let autoOpenInbox = () => true
     let sourceFlashTimer = null
     let sourceFlashElement = null
     let sourceFlashAnimation = null
@@ -407,16 +438,6 @@ window.__ModuleLoader__.load({
       document.body.appendChild(element)
       inboxToast = element
       inboxToastTimer = setTimeout(hideToast, 4500)
-    }
-
-    /** Mark first-run discoverability so later lookups do not steal focus. */
-    function firstInboxLookup() {
-      try {
-        if (typeof localStorage === 'undefined') return false
-        if (localStorage.getItem(INBOX_SEEN_KEY) === '1') return false
-        localStorage.setItem(INBOX_SEEN_KEY, '1')
-        return true
-      } catch { return false }
     }
 
     /** Queue lookups so one reading session can request several words at once. */
@@ -621,16 +642,14 @@ window.__ModuleLoader__.load({
             inbox.update(added.item.id, { status: 'queued', error: '', interrupted: false, fresh: false })
             enqueueLookup({ ...added.item, status: 'queued', fresh: false })
           }
-          openInbox()
-          showToast(tr('inbox.already'), tr('inbox.open'), openInbox)
-          return
+        } else {
+          enqueueLookup(added.item)
         }
-        enqueueLookup(added.item)
-        if (firstInboxLookup()) {
-          openInbox()
-          return
-        }
-        showToast(`${tr('inbox.added')} · ${inbox.pendingCount()} ${tr('inbox.pending')}`, tr('inbox.open'), openInbox)
+        if (autoOpenInbox() && openInbox()) return
+        const message = added.existing
+          ? tr('inbox.already')
+          : `${tr('inbox.added')} · ${inbox.pendingCount()} ${tr('inbox.pending')}`
+        showToast(message, tr('inbox.open'), openInbox)
       }
 
       const quote = () => {
@@ -1314,11 +1333,65 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** Bundle detail page: choose whether Explain reveals the inbox. */
+    function GlossSettings(props) {
+      const tr = key => lookupText(props.t, key)
+      const settings = props.settingsForm
+      const [state, setState] = React.useState(() => settings?.getSnapshot())
+      const [saving, setSaving] = React.useState(false)
+      const [failed, setFailed] = React.useState(false)
+      React.useEffect(() => {
+        if (settings === undefined) return
+        const sync = () => setState(settings.getSnapshot())
+        sync()
+        return settings.subscribe(sync)
+      }, [settings])
+      if (props.view === 'summary') return tr('settings.summary')
+      const ready = state?.status === 'ready' && state.writable === true && state.revision !== undefined
+      const checked = state?.value?.autoOpenInbox !== false
+      const hintId = 'gloss-setting-auto-open-hint'
+      const note = failed
+        ? tr('settings.saveFailed')
+        : (saving ? tr('settings.saving') : (state?.status === 'loading' ? tr('settings.loading') : (ready ? '' : tr('settings.unavailable'))))
+      const save = async next => {
+        if (!ready || saving || settings === undefined) return
+        setSaving(true)
+        setFailed(false)
+        try {
+          const accepted = await settings.mutate([{ op: 'set', path: ['autoOpenInbox'], value: next }], state.revision)
+          if (!accepted) setFailed(true)
+        } catch (error) {
+          console.error('gloss: save setting failed', error)
+          setFailed(true)
+        } finally {
+          setSaving(false)
+        }
+      }
+      return h('div', { className: 'dshv-setting' },
+        h('div', { className: 'dshv-setting-copy' },
+          h('span', { className: 'dshv-setting-label' }, tr('settings.autoOpen.label')),
+          h('div', { className: 'dshv-setting-hint', id: hintId }, tr('settings.autoOpen.hint')),
+          note ? h('div', { className: failed ? 'dshv-setting-error' : 'dshv-setting-note', role: failed ? 'alert' : undefined }, note) : null,
+        ),
+        h('button', {
+          type: 'button', role: 'switch', className: 'dshv-switch',
+          'aria-checked': checked, 'aria-label': tr('settings.autoOpen.label'), 'aria-describedby': hintId,
+          disabled: !ready || saving, onClick: () => save(!checked),
+        }, h('span', { className: 'dshv-switch-thumb' })),
+      )
+    }
+
     return {
       name: 'gloss',
-      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'uiWorkspace', 'workspaces', 'sessions'],
-      apply(ctx) {
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'uiWorkspace', 'workspaces', 'sessions', 'configForms'],
+      apply(ctx, config) {
         console.info('[gloss] client', CLIENT_BUILD)
+        autoOpenInbox = () => config?.autoOpenInbox?.get?.() !== false
+        const settingsForm = ctx.configForms.get(SETTINGS_NAMESPACE)
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config', key: 'dsh-gloss', locale: NS,
+          inject: () => ({ settingsForm }),
+        }, GlossSettings))
         ctx.effect(() => ctx.locale.register(NS, dicts), 'gloss: locale')
         ctx.effect(() => {
           if (typeof document === 'undefined') return
@@ -1350,7 +1423,15 @@ window.__ModuleLoader__.load({
             clearTimeout(timer)
           }
         }
-        openInbox = () => { try { ctx.sidebarRight.openTab(INBOX_KIND) } catch (error) { console.error('gloss: open inbox failed', error) } }
+        openInbox = () => {
+          try {
+            ctx.sidebarRight.openTab(INBOX_KIND)
+            return true
+          } catch (error) {
+            console.error('gloss: open inbox failed', error)
+            return false
+          }
+        }
         openWordbook = () => { try { ctx.sidebarRight.openTab(KIND) } catch (error) { console.error('gloss: open glossary failed', error) } }
         openSource = item => {
           const sessionId = String(item?.sessionId ?? '')

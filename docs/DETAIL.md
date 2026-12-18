@@ -1,9 +1,13 @@
 # dsh-gloss
 
 Select text in a chat and pick **Explain**. The gloss does not open in a modal;
-it lands in the **Gloss Inbox** in the right sidebar while you keep reading.
+it lands in the **Gloss Inbox** and opens the right sidebar while you keep reading.
 Up to three lookups run at once and the rest queue, so you can select several
 words in one paragraph without waiting for each answer.
+
+To show a notification without opening the sidebar, turn off **Open the sidebar
+after each lookup** on the **Plugins → Gloss** page. The lookup still lands in
+the Gloss Inbox, and the notification keeps its **Open** button.
 
 Each inbox card shows the word, its contextual meaning, an optional Chinese
 line, the source passage, and its session and time. Click the source line to

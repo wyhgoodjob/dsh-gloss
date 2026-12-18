@@ -2,8 +2,8 @@
 
 English | [中文](README.zh.md)
 
-Select a word or phrase in a DSH chat. The gloss arrives in a side-panel
-inbox while you keep reading; keep the useful ones in a local glossary.
+Select a word or phrase in a DSH chat. The gloss arrives in the **Gloss Inbox**
+and opens the right sidebar automatically; keep the useful ones in a local glossary.
 
 ![The Gloss Inbox beside a 3FS passage: CRAQ and lease are done, idempotent is still loading](docs/demo.png)
 
@@ -25,12 +25,17 @@ full dictionary entry. That is what this plugin adds to the conversation.
 - **Select text** in any assistant or user message. A small **Explain / Quote**
   pill appears where the built-in quote button used to be.
 - **Explain** drops a card into the **Gloss Inbox** in the right sidebar and
-  closes the popover immediately. The lookup runs in the background, up to three
-  at a time, so you can look up several words without waiting for each one.
-  The model receives a short passage around the selection, so it sees the
-  sentence the word belongs to. It gets the route's lowest reasoning effort to
-  keep the wait short. For a technical or abstract sense it may add a short
-  Chinese explanation; for a simple word it stays English only.
+  opens the sidebar immediately, then closes the popover. The new card updates
+  in place as the background lookup runs, up to three at a time, so you can
+  look up several words without waiting for each one. The model receives a
+  short passage around the selection, so it sees the sentence the word belongs
+  to. It gets the route's lowest reasoning effort to keep the wait short. For a
+  technical or abstract sense it may add a short Chinese explanation; for a
+  simple word it stays English only.
+- **Auto-open** is on by default: every **Explain** opens the right sidebar.
+  To show only a notification instead, open **Plugins → Gloss** and turn off
+  **Open the sidebar after each lookup**. The lookup still goes into the Gloss
+  Inbox and the notification keeps its **Open** button.
 - **Inbox** collects every lookup, newest first. A card fills in when the model
   answers; queued, loading, and failed states stay visible. The source line
   opens its session, briefly lights its source line, and highlights the selected
@@ -78,11 +83,12 @@ You can also add a local directory from **Settings → Plugins → Add plugin**.
 ## Use
 
 1. Select a word or a short phrase in a message.
-2. Click **Explain**. The popover closes at once; the card waits in the inbox.
+2. Click **Explain**. The popover closes at once and the Gloss Inbox opens on
+   the right; the new card updates in place.
 3. Keep reading, or select another word and press Explain again. Up to three
    lookups run at once and the rest queue.
-4. When the paragraph is done, open **Gloss Inbox** from the toast or the
-   sidebar tab.
+4. With **Open the sidebar after each lookup** turned off, open **Gloss Inbox**
+   from the toast or the sidebar tab instead.
 5. Read the cards, press **Keep** on the useful ones, or open **Summary** to see
    the day's occurrences with their contexts. **Clear completed** asks first,
    then removes completed cards; saved glossary entries stay. Open **Glossary**

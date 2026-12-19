@@ -2,12 +2,16 @@
 
 Tested on DSH `0.2.2-rc.5` and `0.3.0-rc.1`, Web GUI, with DeepSeek V4.1 Flash.
 
-## Lookups are still a little slow
+## Lookup latency is still model-bound
 
-**Status:** known, open. The lookup is usable, but it does not feel instant.
+**Status:** improved, open. The card now fills in as the answer streams, but the
+first meaning still waits for the model.
 
-A lookup makes one non-streaming model call. The inbox card fills in only after
-the whole JSON reply has arrived, so the wait is:
+A lookup makes one streaming model call. The host parses completed fields as
+the reply arrives, so the card can show the meaning before IPA, position,
+example, note and Chinese finish. The prompt asks for `meaning` first; a model
+that returns the keys in another order still streams, but the first visible
+field may differ. The wait until the first meaning is:
 
 1. route and model resolution,
 2. time to the first token,
@@ -29,17 +33,16 @@ is slow.
 
 Planned work:
 
-- [ ] Stream the meaning first, then fill IPA, example, note, and Chinese as the
-      rest arrives. This is the highest-value change for perceived speed.
 - [ ] Allow a dedicated fast gloss model, separate from the chat model.
 - [ ] Prefetch a lookup when a selection is made, so Explain may already have an
       answer.
 - [ ] Consider a two-phase reply: a short meaning call first, optional details
       second.
 
-Workarounds today: the inbox is non-blocking, so you can keep reading while a
-card fills in; up to three lookups run at once and the rest queue. Repeated
-lookups use the in-memory cache, and saved words return immediately.
+Workarounds today: the card fills in progressively and the inbox is
+non-blocking, so you can start reading the meaning while the rest arrives; up
+to three lookups run at once and the rest queue. Repeated lookups use the
+in-memory cache, and saved words return immediately.
 
 ## Context is a window
 

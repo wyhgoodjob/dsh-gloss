@@ -38,9 +38,9 @@ const INSTRUCTIONS = [
   'The passage is a window around the selection; it may start or end mid-sentence. Treat it as context, not as a broken document.',
   'Add a short Chinese explanation in "zh" only when English alone may not make the sense clear to a Chinese learner: technical terms, abstract ideas, idioms, or an unusual sense. Write one Chinese sentence that explains the sense, not a word-for-word translation. Omit "zh" for simple concrete words. Keep "zh" under 60 Chinese characters.',
   'If the passage does not determine the sense, give the most likely sense and say in "note" that the passage does not settle it. Never refuse to define the word. Keep "note" under 20 words.',
-  'Return exactly one JSON object with exactly these keys. Do not wrap it in another object or a Markdown fence. Use one string for "meaning"; do not return an array.',
+  'Return exactly one JSON object with exactly these keys, in this order: meaning, ipa, pos, example, note, zh. Do not wrap it in another object or a Markdown fence. Use one string for "meaning"; do not return an array.',
   'Reply with JSON only:',
-  '{"ipa":"...","pos":"...","meaning":"...","example":"...","note":"...","zh":"..."}',
+  '{"meaning":"...","ipa":"...","pos":"...","example":"...","note":"...","zh":"..."}',
 ].join('\n')
 
 let store
@@ -228,8 +228,23 @@ function readableFallback(raw) {
   return text(values[0] ?? '', 300)
 }
 
+/** Normalized fields a streaming reply has completed so far. */
+function partialCard(raw) {
+  const source = String(raw).replace(/```(?:json)?/giu, '')
+  const card = {}
+  const meaning = ['meaning', 'definition', 'gloss', 'explanation', 'translation', 'sense', 'text']
+    .map(key => text(quotedField(source, key), 300))
+    .find(value => value !== '')
+  if (meaning !== undefined) card.meaning = meaning
+  for (const [key, max] of [['ipa', 80], ['pos', 40], ['example', 300], ['note', 160], ['zh', 160]]) {
+    const value = optional(quotedField(source, key), max)
+    if (value !== '') card[key] = value
+  }
+  return card
+}
+
 /** Ask the default model for one contextual explanation. */
-async function explain(ctx, word, context, sessionId, signal) {
+async function explain(ctx, word, context, sessionId, signal, onPartial) {
   const selection = ctx.agentDefaultModel.currentSelection()
   const provider = selection.provider
   const model = selection.model
@@ -267,6 +282,16 @@ async function explain(ctx, word, context, sessionId, signal) {
   let reply = ''
   let usage
   let firstTextAt = 0
+  let lastPartial = ''
+  const emitPartial = () => {
+    if (onPartial === undefined) return
+    const card = partialCard(reply)
+    if (Object.keys(card).length === 0) return
+    const serialized = JSON.stringify(card)
+    if (serialized === lastPartial) return
+    lastPartial = serialized
+    onPartial(card)
+  }
   try {
     const chunks = prepared.stream({
       ...config,
@@ -279,6 +304,7 @@ async function explain(ctx, word, context, sessionId, signal) {
       if (chunk.type === 'text-delta') {
         if (firstTextAt === 0) firstTextAt = Date.now()
         reply += chunk.text
+        emitPartial()
         continue
       }
       if (chunk.type === 'usage') {
@@ -291,6 +317,7 @@ async function explain(ctx, word, context, sessionId, signal) {
           if (reply === '') reply = block.text
           else if (!reply.includes(block.text)) reply += block.text
         }
+        emitPartial()
         continue
       }
       if (chunk.type === 'finish') {
@@ -323,7 +350,7 @@ async function explain(ctx, word, context, sessionId, signal) {
 }
 
 /** Explain a selection, reusing a saved entry or a recent answer when possible. */
-async function lookup(ctx, payload, signal, cache) {
+async function lookup(ctx, payload, signal, cache, onPartial) {
   const word = clean(payload?.text).slice(0, MAX_WORD)
   const context = clean(payload?.context ?? payload?.sentence).slice(0, MAX_CONTEXT)
   const sessionId = clean(payload?.sessionId)
@@ -351,7 +378,9 @@ async function lookup(ctx, payload, signal, cache) {
   const hit = cache.get(cacheKey)
   if (hit !== undefined) return { ...hit, saved: false }
 
-  const explained = await explain(ctx, word, context, sessionId, signal)
+  const explained = await explain(ctx, word, context, sessionId, signal, onPartial === undefined
+    ? undefined
+    : card => onPartial({ word, context, ...card }))
   const fresh = { word, ...explained, context }
   if (cache.size >= 200) cache.delete(cache.keys().next().value)
   cache.set(cacheKey, fresh)
@@ -400,6 +429,42 @@ function json(value) {
   return new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })
 }
 
+/** One incremental JSON-lines response for the browser route. */
+function streamJson(signal, run) {
+  const encoder = new TextEncoder()
+  let closed = false
+  return new Response(new ReadableStream({
+    async start(controller) {
+      const send = (value) => {
+        if (closed || signal.aborted) return
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`))
+        } catch {
+          closed = true
+        }
+      }
+      try {
+        await run(send)
+      } catch (error) {
+        if (!signal.aborted) send({ type: 'error', error: { message: error instanceof Error ? error.message : String(error) } })
+      } finally {
+        if (!closed) {
+          closed = true
+          try { controller.close() } catch {}
+        }
+      }
+    },
+    cancel() { closed = true },
+  }), {
+    headers: {
+      'content-type': 'application/x-ndjson; charset=utf-8',
+      // Compression middleware honors no-transform, so completed fields are not held back.
+      'cache-control': 'no-store, no-transform',
+      'x-content-type-options': 'nosniff',
+    },
+  })
+}
+
 /** Register the authenticated browser route. */
 export function apply(ctx) {
   const cache = new Map()
@@ -413,6 +478,12 @@ export function apply(ctx) {
         const body = await request.json()
         const endpoint = typeof body?.endpoint === 'string' ? body.endpoint : ''
         const payload = body?.payload ?? {}
+        if (endpoint === 'lookup-stream') {
+          return streamJson(request.signal, async (send) => {
+            const value = await lookup(ctx, payload, request.signal, cache, partial => send({ type: 'partial', value: partial }))
+            send({ type: 'done', value })
+          })
+        }
         if (endpoint === 'lookup') return json({ ok: true, value: await lookup(ctx, payload, request.signal, cache) })
         if (endpoint === 'save') return json({ ok: true, value: await save(payload) })
         if (endpoint === 'list') return json({ ok: true, value: await list() })

@@ -8,9 +8,10 @@ and opens the right sidebar automatically; keep the useful ones in a local gloss
 ![The Gloss Inbox beside a 3FS passage: CRAQ and lease are done, idempotent is still loading](docs/demo.png)
 
 **Explain** sends a card to the **Gloss Inbox** while you keep reading. Up to
-three lookups run at once; the card fills in when the model answers. **Summary**
-groups the day's occurrences by spelling and keeps each context separate, so the
-same word can be compared across sentences.
+three lookups run at once; the card fills in while the model writes, with the
+meaning requested first. **Summary** groups the day's occurrences by spelling
+and keeps each context separate, so the same word can be compared across
+sentences.
 
 **Status:** early prototype, usable. Tested with DeepSeek V4.1 Flash on DSH
 `0.2.2-rc.5` and `0.3.0-rc.1`. The UI and the lookup prompt may change. See
@@ -36,12 +37,14 @@ full dictionary entry. That is what this plugin adds to the conversation.
   To show only a notification instead, open **Plugins → Gloss** and turn off
   **Open the sidebar after each lookup**. The lookup still goes into the Gloss
   Inbox and the notification keeps its **Open** button.
-- **Inbox** collects every lookup, newest first. A card fills in when the model
-  answers; queued, loading, and failed states stay visible. The source line
-  opens its session, briefly lights its source line, and highlights the selected
-  word in it; archived or deleted sessions show a notice. **Summary**
-  groups the day's finished lookups by spelling and lists every occurrence with
-  its context and source. It does not merge senses yet.
+- **Inbox** collects every lookup, newest first. A card fills in as the model
+  writes; queued, loading, and failed states stay visible. Completed fields
+  appear while later fields are still generating, and a failed card keeps any
+  partial fields for retry. The source line opens its session, briefly lights
+  its source line, and highlights the selected word in it; archived or deleted
+  sessions show a notice. **Summary** groups the day's finished lookups by
+  spelling and lists every occurrence with its context and source. It does not
+  merge senses yet.
 - **Keep** writes a card to the long-term JSON glossary. A short passage around
   the selection is sent to your configured model provider; nothing else leaves
   the machine.
@@ -118,9 +121,10 @@ follows it. The stored fields may change between versions.
 
 ## How it works
 
-- The host half registers one authenticated route and calls the current model
-  for a short contextual gloss. It selects the model's lowest reasoning effort
-  for each lookup and remembers the source passage with each saved entry.
+- The host half registers one authenticated route, calls the current model for
+  a short contextual gloss, and streams completed fields back to the card
+  while the model writes. It selects the model's lowest reasoning effort for
+  each lookup and remembers the source passage with each saved entry.
 - The client half renders the selection pill, the Gloss Inbox with its
   three-at-a-time lookup queue, the daily summary, and the glossary.
 - Saved entries are written atomically to the local JSON file; inbox entries
@@ -135,10 +139,10 @@ becoming a backlog, and a way to triage the inbox. See
 
 ## Known issues
 
-Lookups still wait for the model's full JSON reply, but the card now fills in
-the inbox asynchronously, so reading is not blocked. Streaming, a dedicated fast
-model, and cross-browser inbox sync are still open. See
-[KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+The card now fills in progressively: the prompt asks for the meaning first, so
+it can appear while IPA, position, example, note and Chinese are still
+generating. A dedicated fast model, prefetch, and cross-browser inbox sync are
+still open. See [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 ## License
 

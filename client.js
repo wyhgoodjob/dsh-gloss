@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const KIND = 'gloss-glossary'
     const INBOX_TYPE_ID = 'dsh-gloss/inbox'
     const INBOX_KIND = 'gloss-inbox'
-    const CLIENT_BUILD = '2026-12-18-auto-open-inbox'
+    const CLIENT_BUILD = '2026-12-19-streamed-gloss-auto-open'
     const CHANNEL = '/api/gloss'
     const SETTINGS_NAMESPACE = 'gloss'
     const MAX_CONTEXT = 1200
@@ -279,6 +279,81 @@ window.__ModuleLoader__.load({
     }
 
     let rpc = async () => { throw new Error('The lookup service is not ready.') }
+
+    /**
+     * Read one streaming lookup. The host writes completed field sets as JSON
+     * lines; an older host answers the plain lookup endpoint instead, so fall
+     * back once when it reports that this endpoint is unknown.
+     */
+    async function streamLookup(payload, onPartial, timeout = 30000) {
+      const controller = new AbortController()
+      let timer
+      const arm = () => {
+        if (timer !== undefined) clearTimeout(timer)
+        timer = setTimeout(() => controller.abort(), timeout)
+      }
+      arm()
+      try {
+        const response = await fetch(CHANNEL, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ endpoint: 'lookup-stream', payload }),
+          signal: controller.signal,
+        })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const contentType = response.headers.get('content-type') ?? ''
+        if (!contentType.includes('application/x-ndjson')) {
+          const data = await response.json()
+          if (data && data.ok === true) return data.value
+          const message = data && data.error && data.error.message ? data.error.message : 'Lookup failed.'
+          if (/unknown endpoint/iu.test(String(message))) return await rpc('lookup', payload, timeout)
+          throw new Error(message)
+        }
+        if (response.body === null) throw new Error('The lookup reply could not be read.')
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let final
+        const consume = line => {
+          const trimmed = line.trim()
+          if (trimmed === '') return
+          let message
+          try { message = JSON.parse(trimmed) } catch { throw new Error('The lookup reply could not be read.') }
+          if (message?.type === 'partial') {
+            if (onPartial !== undefined) onPartial(message.value)
+            return
+          }
+          if (message?.type === 'error') throw new Error(message.error?.message || 'Lookup failed.')
+          if (message?.type === 'done') { final = message.value; return }
+          throw new Error('The lookup reply could not be read.')
+        }
+        for (;;) {
+          const chunk = await reader.read()
+          if (chunk.done) break
+          arm()
+          buffer += decoder.decode(chunk.value, { stream: true })
+          let newline = buffer.indexOf('\n')
+          while (newline !== -1) {
+            consume(buffer.slice(0, newline))
+            buffer = buffer.slice(newline + 1)
+            newline = buffer.indexOf('\n')
+          }
+        }
+        buffer += decoder.decode()
+        for (const line of buffer.split('\n')) consume(line)
+        if (final === undefined) throw new Error('The lookup ended without a result.')
+        return final
+      } catch (error) {
+        if (error !== null && typeof error === 'object' && error.name === 'AbortError') {
+          throw new Error('The lookup took too long. Try again.')
+        }
+        throw error
+      } finally {
+        if (timer !== undefined) clearTimeout(timer)
+      }
+    }
+
     const bus = {
       listeners: new Set(),
       bump() { for (const listener of [...bus.listeners]) listener() },
@@ -369,11 +444,11 @@ window.__ModuleLoader__.load({
         this.emit()
         return { item, existing: false }
       },
-      update(id, patch) {
+      update(id, patch, save = true) {
         const index = this.items.findIndex(item => item.id === id)
         if (index === -1) return undefined
         this.items[index] = { ...this.items[index], ...patch }
-        this.persist()
+        if (save) this.persist()
         this.emit()
         return this.items[index]
       },
@@ -459,7 +534,16 @@ window.__ModuleLoader__.load({
         if (current === undefined || current.status === 'done') continue
         activeLookups.add(item.id)
         inbox.update(item.id, { status: 'loading', error: '', interrupted: false })
-        rpc('lookup', { text: item.word, context: item.context, sessionId: item.sessionId, fresh: item.fresh === true }, 30000)
+        streamLookup(
+          { text: item.word, context: item.context, sessionId: item.sessionId, fresh: item.fresh === true },
+          value => {
+            if (value === undefined || value === null) return
+            const current = inbox.get(item.id)
+            if (current === undefined || current.status !== 'loading') return
+            inbox.update(item.id, { result: { ...(current.result ?? {}), ...value } }, false)
+          },
+          30000,
+        )
           .then(value => {
             inbox.update(item.id, {
               status: 'done',
@@ -990,8 +1074,11 @@ window.__ModuleLoader__.load({
       const tr = key => lookupText(t, key)
       const [open, setOpen] = React.useState(false)
       const result = item.result
+      const partial = result ?? {}
       const status = item.status ?? 'queued'
       const done = status === 'done' && result !== undefined && result !== null
+      const hasMeaning = typeof partial.meaning === 'string' && partial.meaning !== ''
+      const hasDetails = Boolean(partial.example) || Boolean(partial.note)
       const sourceText = sourceLine(item, tr)
       const source = sourceText === '' ? null : h('button', {
         type: 'button', className: 'dshv-isrc dshv-isrc-link',
@@ -1003,20 +1090,25 @@ window.__ModuleLoader__.load({
       const head = h('div', { className: 'dshv-ihead' },
         h('span', { className: 'dshv-istatus', 'data-s': status, 'aria-hidden': true }),
         h('span', { className: 'dshv-iword' }, item.word),
-        done && result.ipa ? h('span', { className: 'dshv-ipa' }, result.ipa) : null,
-        done && result.pos ? h('span', { className: 'dshv-ipos' }, result.pos) : null,
+        partial.ipa ? h('span', { className: 'dshv-ipa' }, partial.ipa) : null,
+        partial.pos ? h('span', { className: 'dshv-ipos' }, partial.pos) : null,
         h('span', { className: 'dshv-ispacer' }),
       )
 
       if (status === 'queued' || status === 'loading') {
         return h('div', { className: 'dshv-icard', 'data-status': status },
           head,
-          h('div', { className: 'dshv-iskel' }),
-          h('div', { className: 'dshv-iskel short' }),
+          hasMeaning ? h('div', { className: 'dshv-meaning' }, partial.meaning) : h('div', { className: 'dshv-iskel' }),
+          hasMeaning
+            ? (partial.zh ? h('div', { className: 'dshv-zh' }, partial.zh) : null)
+            : h('div', { className: 'dshv-iskel short' }),
+          open && partial.example ? h('div', { className: 'dshv-example' }, `“${partial.example}”`) : null,
+          open && partial.note ? h('div', { className: 'dshv-note' }, partial.note) : null,
           item.context ? h('div', { className: 'dshv-ictx', title: item.context }, item.context) : null,
           h('div', { className: 'dshv-isrc' }, status === 'queued' ? tr('inbox.queued') : tr('inbox.loading')),
           source,
           h('div', { className: 'dshv-iactions' },
+            hasDetails ? h('button', { type: 'button', className: 'dshv-link', onClick: () => setOpen(value => !value), onPointerDown: event => event.preventDefault() }, open ? tr('inbox.hide') : tr('inbox.details')) : null,
             h('button', { type: 'button', className: 'dshv-link', onClick: onRemove, onPointerDown: event => event.preventDefault() }, tr('inbox.remove')),
           ),
         )
@@ -1025,10 +1117,15 @@ window.__ModuleLoader__.load({
       if (status === 'error' || !done) {
         return h('div', { className: 'dshv-icard', 'data-status': 'error' },
           head,
+          hasMeaning ? h('div', { className: 'dshv-meaning' }, partial.meaning) : null,
+          hasMeaning && partial.zh ? h('div', { className: 'dshv-zh' }, partial.zh) : null,
+          open && partial.example ? h('div', { className: 'dshv-example' }, `“${partial.example}”`) : null,
+          open && partial.note ? h('div', { className: 'dshv-note' }, partial.note) : null,
           h('div', { className: 'dshv-error' }, item.interrupted ? tr('inbox.interrupted') : (item.error || tr('inbox.failed'))),
           item.context ? h('div', { className: 'dshv-ictx', title: item.context }, item.context) : null,
           source,
           h('div', { className: 'dshv-iactions' },
+            hasDetails ? h('button', { type: 'button', className: 'dshv-link', onClick: () => setOpen(value => !value), onPointerDown: event => event.preventDefault() }, open ? tr('inbox.hide') : tr('inbox.details')) : null,
             h('button', { type: 'button', className: 'dshv-action', onClick: onRetry, onPointerDown: event => event.preventDefault() }, tr('inbox.retry')),
             h('button', { type: 'button', className: 'dshv-link', onClick: onRemove, onPointerDown: event => event.preventDefault() }, tr('inbox.remove')),
           ),
@@ -1199,7 +1296,7 @@ window.__ModuleLoader__.load({
       }
 
       const retry = item => {
-        inbox.update(item.id, { status: 'queued', error: '', interrupted: false, fresh: false })
+        inbox.update(item.id, { status: 'queued', result: undefined, error: '', interrupted: false, fresh: false })
         enqueueLookup({ ...item, fresh: false })
       }
 

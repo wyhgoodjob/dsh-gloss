@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Select text in a chat for a short contextual gloss, read it in a side-panel inbox, and keep a local glossary.",
+  "description": "Select text in a chat for a contextual gloss in the right sidebar, keep useful words in Favorites, and generate automatic daily, weekly, and monthly review digests.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

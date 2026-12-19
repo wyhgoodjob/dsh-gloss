@@ -1,6 +1,10 @@
 # Known issues and roadmap
 
 Tested on DSH `0.2.2-rc.5` and `0.3.0-rc.1`, Web GUI, with DeepSeek V4.1 Flash.
+Streaming fill, session model following, a fixed lookup model, the bundle
+settings UI, batch inbox selection, and automatic digest reports were tested
+on DSH `0.3.0-rc.4`. Fixed-model lookup and digest reports were exercised with
+Hy4 Flash selected through the locally configured subscription route.
 
 ## Lookup latency is still model-bound
 
@@ -25,7 +29,7 @@ or `minimal`); a slower model or route will be slower.
 The host logs one line per lookup:
 
 ```text
-[gloss] "CRAQ" model=... resolve=80ms effort=minimal passage=640 ttft=700ms total=2600ms tokens=420/180
+[gloss] "CRAQ" provider=... model=... source=fixed resolve=80ms effort=minimal passage=640 ttft=700ms total=2600ms tokens=420/180
 ```
 
 If `total - ttft` is large, generation dominates. If `ttft` is large, the route
@@ -33,7 +37,8 @@ is slow.
 
 Planned work:
 
-- [ ] Allow a dedicated fast gloss model, separate from the chat model.
+- [x] Allow fixing a dedicated fast gloss model, separate from the chat model,
+      in **Plugins → Gloss → Lookup model**.
 - [ ] Prefetch a lookup when a selection is made, so Explain may already have an
       answer.
 - [ ] Consider a two-phase reply: a short meaning call first, optional details
@@ -41,8 +46,10 @@ Planned work:
 
 Workarounds today: the card fills in progressively and the inbox is
 non-blocking, so you can start reading the meaning while the rest arrives; up
-to three lookups run at once and the rest queue. Repeated lookups use the
-in-memory cache, and saved words return immediately.
+to three lookups run at once and the rest queue. A cheaper or faster lookup
+model can be pinned independently from the session model. Repeated lookups on
+the same provider and model use the in-memory cache, and saved words return
+immediately.
 
 ## Context is a window
 
@@ -81,7 +88,7 @@ or the LLM API.
 ## Requirements
 
 - DSH Web GUI and the built-in `@deepseek-ai/dsh-message-quotes` plugin.
-- A configured model route.
+- At least one configured model route. A fixed lookup model is optional.
 - An English voice in the browser for the speaker.
 
 ## Reporting a failed lookup
@@ -90,7 +97,7 @@ Run DSH from a terminal and look for a `[gloss]` line after the failure. It
 includes the model, effort, passage length, timing, and the failure reason:
 
 ```text
-[gloss] "CRAQ" model=... effort=minimal passage=640 failed=... after=25000ms
+[gloss] "CRAQ" provider=... model=... source=fixed effort=minimal passage=640 failed=... after=25000ms
 ```
 
 Include that line when reporting an issue. It says whether the problem is
@@ -98,11 +105,45 @@ context capture, model resolution, a provider error, or an unreadable reply.
 
 ## The Inbox is browser-local
 
-Inbox entries live in the browser's `localStorage`, not in the glossary file.
+Inbox entries live in the browser's `localStorage`, not in the Favorites file.
 They do not sync between browsers or devices, and a full page reload marks any
-still-pending lookup as interrupted so it can be retried. `Clear completed`
-asks first, then removes completed cards; only **Keep** writes to the long-term
-JSON glossary.
+still-pending lookup as interrupted so it can be retried. **Select** enables
+batch highlighting and checkboxes; the select-all icon toggles every card.
+**Delete selected** asks first, then removes the chosen cards regardless of
+lookup status. Favorites live in the long-term JSON file instead. The
+**Gloss · Favorites** page has its own batch mode: selection highlights cards,
+select-all toggles every saved entry, and confirmed **Delete selected** removes
+the chosen keys from the JSON file. Matching Inbox cards remain and their
+saved state is cleared, so they can be kept again. Removal is permanent for
+the selected Favorites entries; there is no undo or trash bin.
+
+## Aggregate reports are heuristic snapshots
+
+The **Gloss · Digest** tab builds a first version of automatic daily, weekly, and
+monthly review reports. On startup it checks the previous complete local day,
+Monday–Sunday week, and calendar month. Only completed lookup cards still
+present in this browser's Inbox count; deleted cards, unfinalized errors, cards
+not yet done, and other browsers are excluded. A period with no completed cards
+is not sent to the model.
+
+The model decides which words are worth reviewing and which are noise. That
+judgment can be inconsistent or overly aggressive, so every report lists the
+ignored words and can be regenerated manually. Reports reuse the fixed lookup
+model when one is set; otherwise they use the DSH default model. They do not
+follow a particular session's model. Each missing or changed period makes one
+extra model call at the model's lowest supported reasoning effort. Identical
+input and model settings reuse the local cache, including across reloads, and
+a failed automatic call waits for manual retry rather than retrying in a loop.
+Saved flags are part of the digest input, so removing a Favorites entry that an
+upcoming digest would prioritize can invalidate that digest's cached input.
+
+Reports cover at most 160 distinct words per period; saved and frequently
+looked-up words are prioritized, the UI shows when the list was truncated, and
+totals still report the full count. The tab displays the latest completed
+period for each cadence, not a browsable archive of older reports. Reports are
+browser-local `localStorage` and are never written to the Favorites JSON file;
+older generated records may remain stored, but this first version only renders
+the latest completed period per cadence.
 
 ## The summary does not merge senses yet
 

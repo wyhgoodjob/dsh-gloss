@@ -3,7 +3,8 @@
 English | [中文](README.zh.md)
 
 Select a word or phrase in a DSH chat. The gloss arrives in the **Gloss Inbox**
-and opens the right sidebar automatically; keep the useful ones in a local glossary.
+and opens the right sidebar automatically; keep the useful ones in Favorites,
+and let the Digest tab turn recent lookups into daily, weekly, and monthly review reports.
 
 ![The Gloss Inbox beside a 3FS passage: CRAQ and lease are done, idempotent is still loading](docs/demo.png)
 
@@ -14,7 +15,9 @@ and keeps each context separate, so the same word can be compared across
 sentences.
 
 **Status:** early prototype, usable. Tested with DeepSeek V4.1 Flash on DSH
-`0.2.2-rc.5` and `0.3.0-rc.1`. The UI and the lookup prompt may change. See
+`0.2.2-rc.5` and `0.3.0-rc.1`; streaming, the lookup model setting, batch
+selection, and automatic digest reports were verified on `0.3.0-rc.4`. The UI
+and the lookup prompt may change. See
 [KNOWN-ISSUES.md](KNOWN-ISSUES.md) for limitations and [ROADMAP.md](ROADMAP.md)
 for the direction.
 
@@ -37,6 +40,14 @@ full dictionary entry. That is what this plugin adds to the conversation.
   To show only a notification instead, open **Plugins → Gloss** and turn off
   **Open the sidebar after each lookup**. The lookup still goes into the Gloss
   Inbox and the notification keeps its **Open** button.
+- **Lookup model** follows the model used by the current session by default.
+  On **Plugins → Gloss**, you can instead pin gloss lookups to a model from the
+  available list under one of the provider routes configured in DSH. A provider
+  route is an access path (such as your subscription or API configuration), not
+  the model's owner; the list reflects your current configuration and model
+  availability. The main session can then switch models without changing
+  lookup behaviour. Gloss still picks the lowest reasoning effort the selected
+  model supports and never changes the session's own model selection.
 - **Inbox** collects every lookup, newest first. A card fills in as the model
   writes; queued, loading, and failed states stay visible. Completed fields
   appear while later fields are still generating, and a failed card keeps any
@@ -45,24 +56,46 @@ full dictionary entry. That is what this plugin adds to the conversation.
   sessions show a notice. **Summary** groups the day's finished lookups by
   spelling and lists every occurrence with its context and source. It does not
   merge senses yet.
-- **Keep** writes a card to the long-term JSON glossary. A short passage around
-  the selection is sent to your configured model provider; nothing else leaves
-  the machine.
+- **Select** enters batch mode: checkboxes appear on every card, clicking a card
+  or its checkbox highlights it as selected, and the select-all icon toggles
+  the whole list. **Delete selected** asks first, then removes the chosen cards
+  whatever their lookup status; Favorites stay intact. **Cancel** leaves batch
+  mode.
+- **Keep** writes a card to the long-term JSON Favorites library. A short
+  passage around the selection is sent to your configured model provider;
+  nothing else leaves the machine.
 - **Speak** reads the word, the meaning, and the example from an inbox card.
   IPA stays on the card; it is not spoken.
 - **Copy** puts the word, IPA, meaning, example, note, context, and any Chinese
   explanation on the clipboard with one click.
-- **Glossary** opens from the **Glossary** button in the Gloss Inbox header. It
-  is the curated side-panel page; cards are ordered by the last time you looked
-  the word up or kept it. Click a card to reveal the example; the speaker reads
-  word + meaning.
+- **Favorites** opens as its own sidebar page titled **Gloss · Favorites** from
+  the **Favorites** button in the Gloss Inbox header or that sidebar tab. Cards are ordered by
+  the last time you looked the word up or kept it. Click a card to reveal the
+  example; the speaker reads word + meaning.
+- **Delete favorites** works like the Inbox: press **Select** on the Favorites
+  page, click cards or checkboxes to highlight selected words, use the
+  select-all icon to toggle the whole list, then confirm **Delete selected**.
+  This removes those entries from the Favorites JSON file; their Inbox cards
+  stay and return to the unsaved state so they can be kept again later.
+- **Digest** adds a **Gloss · Digest** sidebar tab (short **Digest** buttons
+  inside the Inbox and Favorites pages) with daily (yesterday),
+  weekly (the last complete Monday–Sunday local week), and monthly (the last
+  complete local month) reports. After DSH starts, periods with completed
+  lookup cards are aggregated in the background: the model groups worthwhile
+  words by theme, explains why each is worth reviewing, suggests review
+  actions, and lists the low-value words it ignored so you can judge the
+  filtering. Results are cached locally by input and model setting, so opening
+  the tab or restarting DSH does not call the model again for an unchanged
+  period. A manual **Regenerate** is available. Reports use completed cards
+  from this browser only; Favorites are not required.
 
 ## Requirements
 
 - The DSH Web GUI. The client half is a Web client module.
 - The built-in `@deepseek-ai/dsh-message-quotes` plugin. The Explain / Quote pill
   renders in its selection slot; the quote handler opens it.
-- A configured model route. The plugin uses the session's current default model.
+- At least one configured model route. Lookups follow the current session
+  model by default and can be pinned to a specific model in the plugin settings.
 - A browser with at least one English voice for the speaker button. Without one,
   the button stays silent.
 
@@ -93,9 +126,17 @@ You can also add a local directory from **Settings → Plugins → Add plugin**.
 4. With **Open the sidebar after each lookup** turned off, open **Gloss Inbox**
    from the toast or the sidebar tab instead.
 5. Read the cards, press **Keep** on the useful ones, or open **Summary** to see
-   the day's occurrences with their contexts. **Clear completed** asks first,
-   then removes completed cards; saved glossary entries stay. Open **Glossary**
-   from the Inbox header to see kept words.
+   the day's occurrences with their contexts. Press **Select** to highlight
+   one or more cards (the icon toggles select all), then **Delete selected**
+   and confirm; Favorites stay. Open **Favorites** from the Inbox header or the
+   sidebar tab to see kept words.
+6. The Favorites page supports the same **Select**, select-all, highlight, and
+   confirmed **Delete selected** flow. Deleting there edits the Favorites file;
+   matching Inbox cards stay and become available to keep again.
+7. Open the **Gloss · Digest** sidebar tab, or press **Digest** in the Inbox or
+   Favorites header, to read the automatically generated daily, weekly, and
+   monthly reports. The groupings and ignored words are model suggestions;
+   original lookup cards remain in the Inbox.
 
 The gloss follows the sentence. For example, selecting `take off` in a sentence
 about a plane gives the “leave the ground” sense, not “remove clothes”. A word
@@ -105,15 +146,18 @@ summary keeps them separate so `ABC` can be `ABC News` in one place and
 
 ## Data
 
-The long-term glossary is plain JSON at:
+The long-term Favorites library is plain JSON at:
 
 ```
 ~/.dsh/gloss/glossary.json
 ```
 
 The Inbox is browser-local (`localStorage`) and is not synced between browsers.
-It keeps recent lookups for the daily summary; **Clear completed** asks first and
-removes completed cards. Only **Keep** writes to the glossary file.
+It keeps recent lookups for the daily summary. **Delete selected** removes only
+the chosen inbox cards; only **Keep** adds to the Favorites file, while the
+Favorites page's **Delete selected** removes chosen entries from that JSON file
+and clears the matching Inbox cards' saved state. Digest reports are also
+browser-local and cached as generated; regenerating does not modify Favorites.
 
 A fresh install starts with an empty glossary; the plugin does not ship or
 import a sample wordbook. Set `DSH_HOME` to move the DSH home; the glossary
@@ -121,28 +165,33 @@ follows it. The stored fields may change between versions.
 
 ## How it works
 
-- The host half registers one authenticated route, calls the current model for
-  a short contextual gloss, and streams completed fields back to the card
-  while the model writes. It selects the model's lowest reasoning effort for
+- The host half registers one authenticated route. Lookups use the current
+  session model unless the plugin configuration pins a provider and model, and
+  stream completed fields back to the card while the model writes. Background
+  digests use the pinned lookup model, or the DSH default model when lookup
+  follows the session. Both select the lowest reasoning effort the chosen model
+  supports.
   each lookup and remembers the source passage with each saved entry.
 - The client half renders the selection pill, the Gloss Inbox with its
-  three-at-a-time lookup queue, the daily summary, and the glossary.
+  three-at-a-time lookup queue and batch selection, the daily summary,
+  Favorites, and the automatic digest tab.
 - Saved entries are written atomically to the local JSON file; inbox entries
   stay in the browser.
 
 ## Roadmap
 
-The low-friction inbox is now in the build. The next direction is the loop
-around it: a small daily review, a scheduler that keeps the collection from
-becoming a backlog, and a way to triage the inbox. See
+The low-friction inbox and a first automatic digest report are in the build.
+The next direction is validating aggregation quality and a small daily review
+queue. See
 [ROADMAP.md](ROADMAP.md).
 
 ## Known issues
 
-The card now fills in progressively: the prompt asks for the meaning first, so
-it can appear while IPA, position, example, note and Chinese are still
-generating. A dedicated fast model, prefetch, and cross-browser inbox sync are
-still open. See [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+The card fills in progressively once the model starts writing, and a faster
+lookup model can be pinned for Gloss. Digest reports still wait for the full
+JSON reply and only reflect completed cards retained in this browser. Report
+filtering quality needs real-world validation, and cross-browser sync is still
+open. See [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 ## License
 

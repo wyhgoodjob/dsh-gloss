@@ -1,198 +1,93 @@
 # dsh-gloss
 
-English | [中文](README.zh.md)
+中文 | [English](README.en.md)
 
-Select a word or phrase in a DSH chat. The gloss arrives in the **Gloss Inbox**
-and opens the right sidebar automatically; keep the useful ones in Favorites,
-and let the Digest tab turn recent lookups into daily, weekly, and monthly review reports.
+在 DSH 对话里选中一个词或短语，解释会落进右侧的“划词注解”并自动打开侧栏；有用的再收进本地收藏，聚合页会按日、周、月整理成复习报告。
 
-![The Gloss Inbox beside a 3FS passage: CRAQ and lease are done, idempotent is still loading](docs/demo.png)
+![在 3FS 段落旁打开划词注解：CRAQ 和 lease 已完成，idempotent 还在查询](docs/demo.png)
 
-**Explain** sends a card to the **Gloss Inbox** while you keep reading. Up to
-three lookups run at once; the card fills in while the model writes, with the
-meaning requested first. **Summary** groups the day's occurrences by spelling
-and keeps each context separate, so the same word can be compared across
-sentences.
+点 **解释** 后右侧的 **划词注解** 自动打开，卡片会边生成边填充，先请求释义，阅读不中断；最多同时查 3 个。**汇总** 按词列出当天的每次出现，并保留各自的上下文，方便比较同一个词在不同句子里的意思。
 
-**Status:** early prototype, usable. Tested with DeepSeek V4.1 Flash on DSH
-`0.2.2-rc.5` and `0.3.0-rc.1`; streaming, the lookup model setting, batch
-selection, and automatic digest reports were verified on `0.3.0-rc.4`. The UI
-and the lookup prompt may change. See
-[KNOWN-ISSUES.md](KNOWN-ISSUES.md) for limitations and [ROADMAP.md](ROADMAP.md)
-for the direction.
+**状态：** 早期原型，可以使用。已在 DSH `0.2.2-rc.5` 与 `0.3.0-rc.1` + DeepSeek V4.1 Flash 上测试；流式填充、划词模型/批量选择与自动聚合报告已在 `0.3.0-rc.4` 上验证。界面和查词用的提示词都可能调整。已知问题见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)，未来方向见 [ROADMAP.md](ROADMAP.md)。
 
-A *gloss* is a short explanation of a word as it is used in a sentence — not a
-full dictionary entry. That is what this plugin adds to the conversation.
+*gloss* 指对句子中某个词用法的简短说明，不是完整的词典条目。
 
-## What it does
+## 功能
 
-- **Select text** in any assistant or user message. A small **Explain / Quote**
-  pill appears where the built-in quote button used to be.
-- **Explain** drops a card into the **Gloss Inbox** in the right sidebar and
-  opens the sidebar immediately, then closes the popover. The new card updates
-  in place as the background lookup runs, up to three at a time, so you can
-  look up several words without waiting for each one. The model receives a
-  short passage around the selection, so it sees the sentence the word belongs
-  to. It gets the route's lowest reasoning effort to keep the wait short. For a
-  technical or abstract sense it may add a short Chinese explanation; for a
-  simple word it stays English only.
-- **Auto-open** is on by default: every **Explain** opens the right sidebar.
-  To show only a notification instead, open **Plugins → Gloss** and turn off
-  **Open the sidebar after each lookup**. The lookup still goes into the Gloss
-  Inbox and the notification keeps its **Open** button.
-- **Lookup model** follows the model used by the current session by default.
-  On **Plugins → Gloss**, you can instead pin gloss lookups to a model from the
-  available list under one of the provider routes configured in DSH. A provider
-  route is an access path (such as your subscription or API configuration), not
-  the model's owner; the list reflects your current configuration and model
-  availability. The main session can then switch models without changing
-  lookup behaviour. Gloss still picks the lowest reasoning effort the selected
-  model supports and never changes the session's own model selection.
-- **Inbox** collects every lookup, newest first. A card fills in as the model
-  writes; queued, loading, and failed states stay visible. Completed fields
-  appear while later fields are still generating, and a failed card keeps any
-  partial fields for retry. The source line opens its session, briefly lights
-  its source line, and highlights the selected word in it; archived or deleted
-  sessions show a notice. **Summary** groups the day's finished lookups by
-  spelling and lists every occurrence with its context and source. It does not
-  merge senses yet.
-- **Select** enters batch mode: checkboxes appear on every card, clicking a card
-  or its checkbox highlights it as selected, and the select-all icon toggles
-  the whole list. **Delete selected** asks first, then removes the chosen cards
-  whatever their lookup status; Favorites stay intact. **Cancel** leaves batch
-  mode.
-- **Keep** writes a card to the long-term JSON Favorites library. A short
-  passage around the selection is sent to your configured model provider;
-  nothing else leaves the machine.
-- **Speak** reads the word, the meaning, and the example from an inbox card.
-  IPA stays on the card; it is not spoken.
-- **Copy** puts the word, IPA, meaning, example, note, context, and any Chinese
-  explanation on the clipboard with one click.
-- **Favorites** opens as its own sidebar page titled **Gloss · Favorites** from
-  the **Favorites** button in the Gloss Inbox header or that sidebar tab. Cards are ordered by
-  the last time you looked the word up or kept it. Click a card to reveal the
-  example; the speaker reads word + meaning.
-- **Delete favorites** works like the Inbox: press **Select** on the Favorites
-  page, click cards or checkboxes to highlight selected words, use the
-  select-all icon to toggle the whole list, then confirm **Delete selected**.
-  This removes those entries from the Favorites JSON file; their Inbox cards
-  stay and return to the unsaved state so they can be kept again later.
-- **Digest** adds a **Gloss · Digest** sidebar tab (short **Digest** buttons
-  inside the Inbox and Favorites pages) with daily (yesterday),
-  weekly (the last complete Monday–Sunday local week), and monthly (the last
-  complete local month) reports. After DSH starts, periods with completed
-  lookup cards are aggregated in the background: the model groups worthwhile
-  words by theme, explains why each is worth reviewing, suggests review
-  actions, and lists the low-value words it ignored so you can judge the
-  filtering. Results are cached locally by input and model setting, so opening
-  the tab or restarting DSH does not call the model again for an unchanged
-  period. A manual **Regenerate** is available. Reports use completed cards
-  from this browser only; Favorites are not required.
+- **选中文字**：在任意回复或自己的消息里选中一个词或短语，选区旁会出现 **解释 / 引用** 小条。它占用的是内置“引用”按钮的位置。
+- **解释**：点一下，右侧的 **划词注解** 立刻打开，新卡片从排队开始就地更新，弹层同时关闭。查询在后台跑，最多同时 3 个，其余排队；你可以继续读、继续选下一个词，不用等。模型拿到的是选区附近的句子，所以能按当前语境解释。卡片边生成边填充：先请求释义，随后补上音标、词性、例句、用法提示和可选的中文说明。它会用模型支持的最低推理强度；遇到技术术语、抽象概念或特殊用法时，会自动补一句简短中文；简单具体的词只给英文。
+- **自动打开侧栏**：默认每次点 **解释** 都直接打开右侧的 **划词注解**，不再只显示通知。在 **插件 → Gloss 划词注解** 页面直接关闭 **查词后自动打开侧边栏** 后，查词只会弹出带 **打开** 按钮的通知；结果仍会正常进入划词注解。
+- **查词模型**：默认跟随当前会话正在使用的模型；在 **插件 → Gloss 划词注解** 页面的 **查词模型** 下拉框里，也可以从 DSH 当前已配置的接入提供方及可用模型列表中，为查词单独固定一个模型。提供方只表示接入路由（例如你的订阅或 API 配置），不是模型归属；列表随当前配置和可用性变化。固定后，主会话切换模型不会影响划词解释，只有查词使用所选的接入和模型；查词仍自动采用该模型支持的最低推理强度，不会改动主会话的模型选择。
+- **划词注解**：每次查词自动新增一张卡，按时间倒序。卡片会从排队 → 查询中 → 完成/失败就地更新，查询中会显示已经生成的字段；失败时保留已经到达的部分并给出重试。点来源行可以回到对应会话，短暂点亮来源整行并框出其中的选词；会话已归档或已失效时会给出提示。**汇总**按拼写把当天完成的查询分组，逐条列出释义、上下文和来源；这一版不合并同一词的不同意思。
+- **批量选择**：在划词注解顶部点 **批量选择**，卡片上会出现复选框；点击卡片或复选框即可勾选并高亮，顶部的全选图标可以全选或取消全选。**删除所选** 会先确认，再删除选中的划词注解卡片（不区分查询状态）；已经收藏的词不受影响，点 **取消** 退出批量模式。
+- **收藏**：点卡片上的 **收藏**，把这份上下文注解写进长期 JSON 收藏库。选区附近的一小段文字会发给配置的模型服务商，除此之外没有数据离开本机。
+- **朗读**：在划词注解卡片里依次读单词、释义和例句。音标只显示在卡片上，不会被读出来。
+- **复制**：一键把单词、音标、释义、例句、用法提示、上下文和中文解释（如有）复制到剪贴板。
+- **收藏页**：右侧栏里的独立页面，标题和页签为 **划词注解 · 收藏**，从划词注解顶部的 **收藏** 按钮或该页签打开。卡片按最近查看或收藏的时间排序，常看的词排在前面。点卡片展开例句；点小喇叭读单词和释义。
+- **批量删除收藏**：收藏页顶部同样有 **批量选择**。进入后显示复选框，点击卡片或复选框会勾选并高亮，全选图标可全选或取消全选；**删除所选** 会先确认，再从收藏库文件中移除选中的词。对应的划词注解卡片仍保留，状态恢复为未收藏，可以之后重新收藏。
+- **聚合报告**：右侧栏新增 **划词注解 · 聚合** 页签（划词注解和收藏页里仍用短按钮 **聚合** 进入），按本机时区分 **日报**（昨天）、**周报**（上一个完整自然周，周一到周日）和 **月报**（上一个完整自然月）。启动 DSH 后，只要对应时段有已完成的划词注解卡片，就会在后台自动调用模型按主题聚合，筛出值得复习的词、给出复习建议，并单独列出被忽略的低价值词，方便判断能不能过滤掉常见基础词和误选词。同一份输入会复用本地缓存，不会每次打开都重复调用；可手动重新聚合。报告只使用此浏览器中已完成的词卡（不要求先收藏），也保存在浏览器本地。
 
-## Requirements
+## 环境要求
 
-- The DSH Web GUI. The client half is a Web client module.
-- The built-in `@deepseek-ai/dsh-message-quotes` plugin. The Explain / Quote pill
-  renders in its selection slot; the quote handler opens it.
-- At least one configured model route. Lookups follow the current session
-  model by default and can be pinned to a specific model in the plugin settings.
-- A browser with at least one English voice for the speaker button. Without one,
-  the button stays silent.
+- DSH Web 界面。前端部分是一个 Web 客户端模块。
+- 内置的 `@deepseek-ai/dsh-message-quotes` 插件。解释/引用小条渲染在它的选区插槽里，由它的选区处理器打开。
+- 至少一个已配置的模型路由。查词默认跟随当前会话选择的模型，也可在插件设置页单独固定。
+- 浏览器里至少有一个英文语音；没有的话，喇叭按钮不会发声。
 
-## Install
+## 安装
 
 ```sh
 dsh plugin --profile web add github:wyhgoodjob/dsh-gloss
 ```
 
-Replace `web` with your profile name. The command installs the package into
-that profile and adds its bundle. Restart `dsh`, then refresh the Web page.
+把 `web` 换成你的 profile 名称。命令会把插件安装到该 profile，并把这个 bundle 加进去。装完重启 `dsh`，再刷新页面。
 
-From a local checkout, point at the directory instead:
+本地开发时直接指向目录：
 
 ```sh
 dsh plugin --profile web add /path/to/dsh-gloss
 ```
 
-You can also add a local directory from **Settings → Plugins → Add plugin**.
+也可以在 **设置 → 插件 → 添加插件** 里选本地目录。
 
-## Use
+## 用法
 
-1. Select a word or a short phrase in a message.
-2. Click **Explain**. The popover closes at once and the Gloss Inbox opens on
-   the right; the new card updates in place.
-3. Keep reading, or select another word and press Explain again. Up to three
-   lookups run at once and the rest queue.
-4. With **Open the sidebar after each lookup** turned off, open **Gloss Inbox**
-   from the toast or the sidebar tab instead.
-5. Read the cards, press **Keep** on the useful ones, or open **Summary** to see
-   the day's occurrences with their contexts. Press **Select** to highlight
-   one or more cards (the icon toggles select all), then **Delete selected**
-   and confirm; Favorites stay. Open **Favorites** from the Inbox header or the
-   sidebar tab to see kept words.
-6. The Favorites page supports the same **Select**, select-all, highlight, and
-   confirmed **Delete selected** flow. Deleting there edits the Favorites file;
-   matching Inbox cards stay and become available to keep again.
-7. Open the **Gloss · Digest** sidebar tab, or press **Digest** in the Inbox or
-   Favorites header, to read the automatically generated daily, weekly, and
-   monthly reports. The groupings and ignored words are model suggestions;
-   original lookup cards remain in the Inbox.
+1. 在消息里选中一个词或短语。
+2. 点 **解释**。弹层马上关闭，右侧的划词注解直接打开，新卡片开始查询。
+3. 继续读，或者再选一个词、再点解释。最多 3 个同时查，其余排队。
+4. 如果关闭了“查词后自动打开侧边栏”，从 toast 点 **打开** 或点右侧栏的划词注解标签进入。
+5. 看卡片，点 **收藏** 把有用的词收进收藏库；点 **汇总** 看当天每次出现的释义和上下文；点 **批量选择** 后高亮勾选一张或多张卡片，也可以用全选图标选中全部，再点 **删除所选** 确认删除。收藏里的词不受影响。
+6. 在收藏页也可以点 **批量选择** 勾选、全选并删除收藏；删除后对应划词注解卡片会恢复为未收藏状态。
+7. 打开 **划词注解 · 聚合** 页签查看自动生成的日报、周报和月报；也可以用划词注解或收藏页顶部的 **聚合** 按钮进入。报告中的分类和取舍是模型建议，原始词卡仍保留在划词注解中。
 
-The gloss follows the sentence. For example, selecting `take off` in a sentence
-about a plane gives the “leave the ground” sense, not “remove clothes”. A word
-looked up twice in two different sentences becomes two inbox occurrences; the
-summary keeps them separate so `ABC` can be `ABC News` in one place and
-`American-born Chinese` in another.
+解释跟着句子走。比如在说飞机的句子里选中 `take off`，得到的是“起飞”，不是“脱掉”。同一个词在两句话里出现，会留下两条划词注解记录；汇总会分开列，所以 `ABC` 可以在一处是 ABC News，在另一处是 American-born Chinese。
 
-## Data
+## 数据
 
-The long-term Favorites library is plain JSON at:
+长期收藏库是普通 JSON，放在：
 
 ```
 ~/.dsh/gloss/glossary.json
 ```
 
-The Inbox is browser-local (`localStorage`) and is not synced between browsers.
-It keeps recent lookups for the daily summary. **Delete selected** removes only
-the chosen inbox cards; only **Keep** adds to the Favorites file, while the
-Favorites page's **Delete selected** removes chosen entries from that JSON file
-and clears the matching Inbox cards' saved state. Digest reports are also
-browser-local and cached as generated; regenerating does not modify Favorites.
+划词注解和聚合报告都存在浏览器本地（`localStorage`），不会跨浏览器同步。划词注解里的 **删除所选** 只清掉选中的划词注解卡片；只有卡片上的 **收藏** 会写进收藏库文件。在收藏页执行 **删除所选** 会编辑该 JSON 文件并移除选中的收藏，但不会删除划词注解卡片。聚合报告缓存的是最近一次对应输入的生成结果，可手动重新聚合；它不会改动收藏库。
 
-A fresh install starts with an empty glossary; the plugin does not ship or
-import a sample wordbook. Set `DSH_HOME` to move the DSH home; the glossary
-follows it. The stored fields may change between versions.
+新装时收藏库为空，插件不附带或导入示例词。设置 `DSH_HOME` 可以改变 DSH 主目录，收藏库会跟着走。不同版本之间，存储字段可能变化。
 
-## How it works
+## 实现方式
 
-- The host half registers one authenticated route. Lookups use the current
-  session model unless the plugin configuration pins a provider and model, and
-  stream completed fields back to the card while the model writes. Background
-  digests use the pinned lookup model, or the DSH default model when lookup
-  follows the session. Both select the lowest reasoning effort the chosen model
-  supports.
-  each lookup and remembers the source passage with each saved entry.
-- The client half renders the selection pill, the Gloss Inbox with its
-  three-at-a-time lookup queue and batch selection, the daily summary,
-  Favorites, and the automatic digest tab.
-- Saved entries are written atomically to the local JSON file; inbox entries
-  stay in the browser.
+- 宿主端注册一条带鉴权的路由：查词默认向当前会话正在使用的模型请求一段结合上下文的简短解释，也可由插件配置覆盖为固定的接入提供方和模型；模型生成时把已经完成的字段流式送回卡片。查词和聚合报告都采用所选模型支持的最低推理强度，查词还会把来源段落记在保存的条目里。
+- 客户端渲染选区小条、带三路并发队列和批量选择的划词注解、每日汇总、收藏页及自动聚合报告页签。
+- 收藏时原子写入本地 JSON 文件；划词注解留在浏览器。
 
-## Roadmap
+## 路线图
 
-The low-friction inbox and a first automatic digest report are in the build.
-The next direction is validating aggregation quality and a small daily review
-queue. See
-[ROADMAP.md](ROADMAP.md).
+低摩擦的划词注解和第一版自动聚合报告已经落地。下一步是验证聚合质量，并继续做每天几分钟的复习队列。详见 [ROADMAP.md](ROADMAP.md)。
 
-## Known issues
+## 已知问题
 
-The card fills in progressively once the model starts writing, and a faster
-lookup model can be pinned for Gloss. Digest reports still wait for the full
-JSON reply and only reflect completed cards retained in this browser. Report
-filtering quality needs real-world validation, and cross-browser sync is still
-open. See [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+需要等模型开始输出后才能看到释义；也可以给查词单独固定更快的模型。聚合报告要等模型返回完整 JSON，并且只统计本浏览器保留的已完成词卡。跨浏览器划词注解和报告同步仍待实现，聚合筛选质量也需要更多真实数据验证。详见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)。
 
-## License
+## 许可证
 
-MIT © 2026 Yihao Wang. See [LICENSE](LICENSE).
+MIT © 2026 Yihao Wang。见 [LICENSE](LICENSE)。

@@ -6,7 +6,9 @@ Select a word or phrase in a DSH chat. The gloss arrives in the **Gloss Inbox**
 and opens the right sidebar automatically; keep the useful ones in Favorites,
 and let the Digest tab turn recent lookups into daily, weekly, and monthly review reports.
 
-![The Gloss Inbox beside a 3FS passage: CRAQ and lease are done, idempotent is still loading](docs/demo.png)
+[![Selecting lease in a DSH conversation: the Gloss Inbox shows its contextual gloss in the right sidebar](docs/demo.png)](docs/demo.mp4)
+
+▶ [30-second demo (MP4)](docs/demo.mp4) — uses synthetic demo data; waiting time during model lookup is cut.
 
 **Explain** sends a card to the **Gloss Inbox** while you keep reading. Up to
 three lookups run at once; the card fills in while the model writes, with the

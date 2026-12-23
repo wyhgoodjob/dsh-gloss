@@ -6,9 +6,10 @@ Select a word or phrase in a DSH chat. The gloss arrives in the **Gloss Inbox**
 and opens the right sidebar automatically; keep the useful ones in Favorites,
 and let the Digest tab turn recent lookups into daily, weekly, and monthly review reports.
 
-[![Selecting lease in a DSH conversation: the Gloss Inbox shows its contextual gloss in the right sidebar](docs/demo.png)](docs/demo.mp4)
+[![10.5-second motion preview: explain in context → keep useful words → automatic daily, weekly, and monthly review reports](docs/demo-10s.gif)](docs/demo-10s.mp4)
 
-▶ [30-second demo (MP4)](docs/demo.mp4) — uses synthetic demo data; waiting time during model lookup is cut.
+▶ [10.5-second cut (MP4, 60 fps)](docs/demo-10s.mp4) · [GIF (720×450, about 4.1 MB)](docs/demo-10s.gif) · [full 30-second demo](docs/demo.mp4)  
+Synthetic demo data; camera moves and text motion are code-driven, over screenshots of the real plugin.
 
 **Explain** sends a card to the **Gloss Inbox** while you keep reading. Up to
 three lookups run at once; the card fills in while the model writes, with the

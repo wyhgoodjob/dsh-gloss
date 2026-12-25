@@ -2,6 +2,8 @@
 
 中文 | [English](README.en.md)
 
+[![npm](https://img.shields.io/npm/v/dsh-gloss)](https://www.npmjs.com/package/dsh-gloss)
+
 在 DSH 对话里选中一个词或短语，解释会落进右侧的“划词注解”并自动打开侧栏；有用的再收进本地收藏，聚合页会按日、周、月整理成复习报告。
 
 [![10.5 秒动效快剪：划词解释 → 好词随手收藏 → 自动日 / 周 / 月复习报告](https://raw.githubusercontent.com/wyhgoodjob/dsh-gloss/main/docs/demo-10s.gif)](https://github.com/wyhgoodjob/dsh-gloss/blob/main/docs/demo-10s.mp4)
@@ -39,11 +41,19 @@
 
 ## 安装
 
+从 npm 安装：
+
 ```sh
-dsh plugin --profile web add github:wyhgoodjob/dsh-gloss
+dsh plugin --profile web add dsh-gloss
 ```
 
-把 `web` 换成你的 profile 名称。命令会把插件安装到该 profile，并把这个 bundle 加进去。装完重启 `dsh`，再刷新页面。
+把 `web` 换成你的 profile 名称（桌面客户端通常是 `desktop`）。命令会把插件安装到该 profile，并把这个 bundle 加进去。装完重启 `dsh`，再刷新页面。
+
+如果刚发布的版本暂时还解析不到，可以带精确版本安装：
+
+```sh
+dsh plugin --profile web add dsh-gloss@0.1.0
+```
 
 本地开发时直接指向目录：
 

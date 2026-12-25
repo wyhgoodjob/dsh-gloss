@@ -2,6 +2,8 @@
 
 [中文](README.md) | English
 
+[![npm](https://img.shields.io/npm/v/dsh-gloss)](https://www.npmjs.com/package/dsh-gloss)
+
 Select a word or phrase in a DSH chat. The gloss arrives in the **Gloss Inbox**
 and opens the right sidebar automatically; keep the useful ones in Favorites,
 and let the Digest tab turn recent lookups into daily, weekly, and monthly review reports.
@@ -104,12 +106,21 @@ full dictionary entry. That is what this plugin adds to the conversation.
 
 ## Install
 
+Install from npm:
+
 ```sh
-dsh plugin --profile web add github:wyhgoodjob/dsh-gloss
+dsh plugin --profile web add dsh-gloss
 ```
 
-Replace `web` with your profile name. The command installs the package into
-that profile and adds its bundle. Restart `dsh`, then refresh the Web page.
+Replace `web` with your profile name (usually `desktop` for the desktop client).
+The command installs the package into that profile and adds its bundle. Restart
+`dsh`, then refresh the Web page.
+
+If the just-published version is not being resolved yet, pin it:
+
+```sh
+dsh plugin --profile web add dsh-gloss@0.1.0
+```
 
 From a local checkout, point at the directory instead:
 

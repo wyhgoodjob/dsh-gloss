@@ -6,9 +6,9 @@ Select a word or phrase in a DSH chat. The gloss arrives in the **Gloss Inbox**
 and opens the right sidebar automatically; keep the useful ones in Favorites,
 and let the Digest tab turn recent lookups into daily, weekly, and monthly review reports.
 
-[![10.5-second motion preview: explain in context → keep useful words → automatic daily, weekly, and monthly review reports](docs/demo-10s.gif)](docs/demo-10s.mp4)
+[![10.5-second motion preview: explain in context → keep useful words → automatic daily, weekly, and monthly review reports](https://raw.githubusercontent.com/wyhgoodjob/dsh-gloss/main/docs/demo-10s.gif)](https://github.com/wyhgoodjob/dsh-gloss/blob/main/docs/demo-10s.mp4)
 
-▶ [10.5-second cut (MP4, 60 fps)](docs/demo-10s.mp4) · [GIF (720×450, about 4.1 MB)](docs/demo-10s.gif) · [full 30-second demo](docs/demo.mp4)  
+▶ [10.5-second cut (MP4, 60 fps)](https://github.com/wyhgoodjob/dsh-gloss/blob/main/docs/demo-10s.mp4) · [GIF (720×450, about 4.1 MB)](https://raw.githubusercontent.com/wyhgoodjob/dsh-gloss/main/docs/demo-10s.gif) · [full 30-second demo](https://github.com/wyhgoodjob/dsh-gloss/blob/main/docs/demo.mp4)  
 Synthetic demo data; camera moves and text motion are code-driven, over screenshots of the real plugin.
 
 **Explain** sends a card to the **Gloss Inbox** while you keep reading. Up to
